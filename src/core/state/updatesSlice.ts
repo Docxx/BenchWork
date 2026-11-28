@@ -19,6 +19,8 @@ export interface UpdatesSlice {
   dismissAppUpdate: () => void;
   initAppUpdates: () => void;
   canUpdateApp: boolean;
+  /** Installing restarts BenchWork (the computer); the tablet hands over to Android. */
+  updateRestartsApp: boolean;
 }
 export function createUpdatesSlice(ctx: StoreContext): UpdatesSlice {
   const { platform, get, set } = ctx;
@@ -30,15 +32,23 @@ export function createUpdatesSlice(ctx: StoreContext): UpdatesSlice {
   const busy = () => ['checking', 'downloading', 'installing'].includes(get().appUpdate.phase);
   async function check() {
     if (!native || busy()) return;
+    const before = get().appUpdate;
     patch({ phase: 'checking', error: '', message: '' });
     try {
       const available = await native.check();
+      // Already downloaded: keep it ready rather than fetch it again.
+      if (before.phase === 'ready' && available?.version === before.available?.version) {
+        patch({ phase: 'ready', checked: true });
+        return;
+      }
       patch({
         available,
         phase: available ? 'available' : 'idle',
         checked: true,
         dismissed: false,
       });
+      // Fetch it quietly, so updating is one click once it is ready.
+      if (available) void download();
     } catch (error) {
       patch({
         phase: get().appUpdate.available ? 'available' : 'idle',
@@ -46,8 +56,31 @@ export function createUpdatesSlice(ctx: StoreContext): UpdatesSlice {
       });
     }
   }
+  async function download() {
+    const available = get().appUpdate.available;
+    if (!native || !available || busy()) return;
+    patch({ phase: 'downloading', progress: 0, error: '', message: '' });
+    try {
+      await native.download(available.version, (downloaded, total) => {
+        patch({
+          progress: total > 0 ? Math.min(100, Math.round((downloaded / total) * 100)) : 0,
+        });
+      });
+      patch({
+        phase: 'ready',
+        progress: 100,
+        message:
+          platform.kind === 'tablet'
+            ? 'Update downloaded and checked. Install it when you are ready.'
+            : 'Update downloaded and checked. BenchWork restarts to install it.',
+      });
+    } catch (error) {
+      patch({ phase: 'available', error: describeError(error) });
+    }
+  }
   return {
     canUpdateApp: !!native,
+    updateRestartsApp: platform.kind !== 'tablet',
     appUpdate: {
       available: null,
       phase: 'idle',
@@ -76,25 +109,7 @@ export function createUpdatesSlice(ctx: StoreContext): UpdatesSlice {
         patch({ error: `The update preference could not be saved. ${describeError(error)}` });
       }
     },
-    downloadAppUpdate: async () => {
-      const available = get().appUpdate.available;
-      if (!native || !available || busy()) return;
-      patch({ phase: 'downloading', progress: 0, error: '', message: '' });
-      try {
-        await native.download(available.version, (downloaded, total) => {
-          patch({
-            progress: total > 0 ? Math.min(100, Math.round((downloaded / total) * 100)) : 0,
-          });
-        });
-        patch({
-          phase: 'ready',
-          progress: 100,
-          message: 'Update downloaded and verified. Install when you are ready.',
-        });
-      } catch (error) {
-        patch({ phase: 'available', error: describeError(error) });
-      }
-    },
+    downloadAppUpdate: download,
     installAppUpdate: async () => {
       if (!native || get().appUpdate.phase !== 'ready') return;
       patch({ phase: 'installing', error: '', message: '' });
@@ -116,7 +131,10 @@ export function createUpdatesSlice(ctx: StoreContext): UpdatesSlice {
         await native.install();
         patch({
           phase: 'ready',
-          message: 'Installer opened. Complete the update in the system window.',
+          message:
+            platform.kind === 'tablet'
+              ? 'Installer opened. Complete the update in the system window.'
+              : 'Installing the update. BenchWork opens again when it is done.',
         });
       } catch (error) {
         patch({ phase: 'ready', error: describeError(error) });

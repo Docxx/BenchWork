@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-test('offers a newer release, downloads it, and waits for an explicit install action', async ({
+test('downloads a newer release in the background, then waits for one click to restart and update', async ({
   page,
 }) => {
   await page.addInitScript(() => {
@@ -36,10 +36,10 @@ test('offers a newer release, downloads it, and waits for an explicit install ac
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Check for updates', exact: true }).click();
   await expect(page.getByText('BenchWork 99.0.0 is available')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Install update', exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Download update', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Install update', exact: true })).toBeVisible();
+  const restart = page.getByRole('button', { name: 'Restart to update', exact: true });
+  await expect(restart).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Download update', exact: true })).toHaveCount(0);
   expect(await page.locator('html').getAttribute('data-test-installer-opened')).toBeNull();
-  await page.getByRole('button', { name: 'Install update', exact: true }).click();
+  await restart.click();
   await expect(page.locator('html')).toHaveAttribute('data-test-installer-opened', 'yes');
 });

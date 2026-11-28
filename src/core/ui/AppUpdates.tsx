@@ -9,8 +9,12 @@ export function AppUpdates({ compact = false }: { compact?: boolean }) {
   const download = useApp((s) => s.downloadAppUpdate);
   const install = useApp((s) => s.installAppUpdate);
   const dismiss = useApp((s) => s.dismissAppUpdate);
+  const restarts = useApp((s) => s.updateRestartsApp);
   const busy = ['checking', 'downloading', 'installing'].includes(update.phase);
-  if (compact && (!update.available || update.dismissed)) return null;
+  const ready = update.phase === 'ready' || update.phase === 'installing';
+  // The banner waits until the update has downloaded, or the download failed.
+  const worthShowing = ready || (update.phase === 'available' && !!update.error);
+  if (compact && (!update.available || update.dismissed || !worthShowing)) return null;
   if (!supported)
     return compact ? null : (
       <p className="hint">
@@ -54,14 +58,18 @@ export function AppUpdates({ compact = false }: { compact?: boolean }) {
           )}
           {update.phase === 'downloading' ? (
             <p role="status">Downloading update… {update.progress}%</p>
-          ) : update.phase === 'ready' || update.phase === 'installing' ? (
+          ) : ready ? (
             <button
               disabled={busy}
               onClick={() => {
                 void install();
               }}
             >
-              {update.phase === 'installing' ? 'Saving work…' : 'Install update'}
+              {update.phase === 'installing'
+                ? 'Saving work…'
+                : restarts
+                  ? 'Restart to update'
+                  : 'Install update'}
             </button>
           ) : (
             <button
@@ -86,8 +94,8 @@ export function AppUpdates({ compact = false }: { compact?: boolean }) {
       {update.error && <p role="alert">{update.error}</p>}
       {!compact && (
         <p className="hint">
-          Updates come from your BenchWork server. Downloads are checked before installation. You
-          choose when to install.
+          Updates come from your BenchWork server. A new version downloads in the background and is
+          checked before installation. You choose when to install.
         </p>
       )}
     </div>

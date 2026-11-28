@@ -23,25 +23,35 @@ async function setup() {
   await store.getState().chooseFolder('open');
   return { platform, updates, store, state: () => store.getState() };
 }
-it('checks only when requested, downloads with progress and installs after the vault has saved and closed', async () => {
+it('checks only when requested, downloads in the background and installs after the vault has saved and closed', async () => {
   const { updates, state } = await setup();
   expect(updates.check).not.toHaveBeenCalled();
   await state().checkAppUpdates();
   expect(state().appUpdate.available?.version).toBe('99.0.0');
-  await state().downloadAppUpdate();
-  expect(state().appUpdate.phase).toBe('ready');
+  await vi.waitFor(() => {
+    expect(state().appUpdate.phase).toBe('ready');
+  });
+  expect(updates.download).toHaveBeenCalledOnce();
   expect(state().appUpdate.progress).toBe(100);
+  expect(state().updateRestartsApp).toBe(true);
+  expect(updates.install).not.toHaveBeenCalled();
+  await state().checkAppUpdates();
+  expect(state().appUpdate.phase).toBe('ready');
+  expect(updates.download).toHaveBeenCalledOnce();
   vi.mocked(updates.install).mockImplementation(() => {
     expect(state().status.kind).toBe('no-vault');
     return Promise.resolve();
   });
   await state().installAppUpdate();
   expect(updates.install).toHaveBeenCalledOnce();
+  expect(state().appUpdate.message).toContain('opens again');
 });
 it('keeps unsaved work open and never starts the installer if closing fails', async () => {
   const { updates, store, state } = await setup();
   await state().checkAppUpdates();
-  await state().downloadAppUpdate();
+  await vi.waitFor(() => {
+    expect(state().appUpdate.phase).toBe('ready');
+  });
   store.setState({ closeVault: () => Promise.resolve(false) });
   await state().installAppUpdate();
   expect(updates.install).not.toHaveBeenCalled();
@@ -50,9 +60,11 @@ it('keeps unsaved work open and never starts the installer if closing fails', as
 });
 it('handles download failure and Android approval without closing the workspace', async () => {
   const { updates, state } = await setup();
-  await state().checkAppUpdates();
   vi.mocked(updates.download).mockRejectedValueOnce(new Error('Checksum mismatch'));
-  await state().downloadAppUpdate();
+  await state().checkAppUpdates();
+  await vi.waitFor(() => {
+    expect(state().appUpdate.error).not.toBe('');
+  });
   expect(state().appUpdate.phase).toBe('available');
   expect(state().appUpdate.error).toContain('Checksum');
   await state().downloadAppUpdate();
