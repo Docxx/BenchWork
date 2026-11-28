@@ -21,6 +21,7 @@
     "next:package": "tauri build --config src-tauri/tauri.next.conf.json --debug --bundles nsis && node scripts/collect-next.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.8.0",
     "@fontsource-variable/inter": "^5.3.0",
     "@fontsource-variable/source-serif-4": "^5.3.1",
     "@mmote/niimbluelib": "0.48.0",
