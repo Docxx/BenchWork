@@ -147,6 +147,10 @@ export interface ModuleContext {
   };
   /** The vault's files. Modules keep their files in normal vault folders. */
   readonly vault: ModuleVault;
+  /** Full-text search of the vault's pages and records, as the search panel does. */
+  readonly search: ModuleSearch;
+  /** Tools a module offers the assistant, and the tools all modules offer. */
+  readonly assistant: ModuleAssistant;
   /** Pages, links and messages in the app. */
   readonly app: ModuleApp;
   readonly log: ModuleLogger;
@@ -794,6 +798,67 @@ export interface ModuleWeb {
   getText(url: string): Promise<string>;
   /** Opens a web address in the device's browser. */
   open(url: string): Promise<void>;
+  /**
+   * The standard fetch, limited to https and the sites the manifest lists, so
+   * a library such as an API client can stream through it.
+   */
+  fetch(input: string | URL | Request, init?: RequestInit): Promise<Response>;
+}
+
+/** A match from the vault's full-text search. */
+export interface SearchResult {
+  path: string;
+  title: string;
+  /** Plain text around the match. */
+  snippet: string;
+}
+
+export interface ModuleSearch {
+  /** Pages and records matching `query`, best first; empty for a blank query. */
+  query(query: string, limit?: number): Promise<SearchResult[]>;
+}
+
+/** A vault file an assistant tool read, so the answer can link back to it. */
+export interface AssistantSource {
+  path: string;
+  title: string;
+  /** A PDF page, counted from 1. */
+  page?: number;
+  /** A heading in the page, for opening it there. */
+  heading?: string;
+}
+
+/** What an assistant tool hands back to the model. */
+export interface AssistantToolResult {
+  /** Plain text for the model to read. */
+  text: string;
+  /** The files that text came from. */
+  sources?: AssistantSource[];
+}
+
+/**
+ * A job a module offers the assistant, such as finding a fly stock. Tools
+ * only read: anything that would change a file is offered to the person as a
+ * suggestion instead, never done by a tool.
+ */
+export interface AssistantToolSpec {
+  /** Must start with the module id and a dot, such as `flyroom.findStock`. */
+  id: string;
+  /** Short, for the person: "Find fly stocks". */
+  title: string;
+  /** For the model: what the tool does and when to use it. */
+  description: string;
+  /** JSON Schema properties of its input, such as `{ query: { type: 'string' } }`. */
+  input: Record<string, { type: 'string' | 'number' | 'boolean'; description?: string }>;
+  /** Which of `input` must be given. */
+  required?: string[];
+  run(input: Record<string, unknown>): Promise<AssistantToolResult>;
+}
+
+export interface ModuleAssistant {
+  register(spec: AssistantToolSpec): Disposable;
+  /** Every tool registered by modules that are on. */
+  tools(): readonly AssistantToolSpec[];
 }
 
 export interface ModuleStorage {

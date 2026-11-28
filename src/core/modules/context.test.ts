@@ -213,3 +213,72 @@ describe('module context: Phase 2 extension points', () => {
     expect(handler).not.toHaveBeenCalled();
   });
 });
+
+describe('module context for the assistant', () => {
+  it('searches the vault index, with plain snippets', async () => {
+    const { platform, ctx } = await setup();
+    await platform.index.open();
+    await platform.index.apply(
+      [
+        {
+          path: 'Lab/Toll readout.md',
+          id: null,
+          title: 'Toll readout',
+          type: '',
+          created: null,
+          modified: null,
+          mtime: null,
+          size: 0,
+          tags: [],
+          links: [],
+          body: 'We chose Drs-GFP as the Toll readout.',
+        },
+      ],
+      [],
+    );
+    const hits = await ctx.search.query('readout');
+    expect(hits.map((h) => h.path)).toEqual(['Lab/Toll readout.md']);
+    expect(hits[0]?.snippet).not.toMatch(/[\u0002\u0003]/);
+    expect(await ctx.search.query('   ')).toEqual([]);
+  });
+
+  it('collects assistant tools from modules and drops them when one is switched off', async () => {
+    const { ctx, handle } = await setup();
+    const tool = {
+      id: 'hello.find',
+      title: 'Find',
+      description: 'Finds things',
+      input: { query: { type: 'string' as const } },
+      run: () => Promise.resolve({ text: 'found' }),
+    };
+    ctx.assistant.register(tool);
+    expect(ctx.assistant.tools().map((t) => t.id)).toEqual(['hello.find']);
+    expect(() => ctx.assistant.register(tool)).toThrow('already registered');
+    expect(() => ctx.assistant.register({ ...tool, id: 'other.find' })).toThrow('must start');
+    expect(() => ctx.assistant.register({ ...tool, id: 'hello.has space' })).toThrow('may only');
+    handle.dispose();
+    expect(ctx.assistant.tools()).toEqual([]);
+  });
+
+  it('fetches only from the sites in the manifest, over https', async () => {
+    const platform = new MemoryAdapter({ folders: { 'C:/Vault': { '.benchwork': null } } });
+    const { ctx } = createModuleContext(manifest('hello', { network: ['api.example.com'] }), {
+      platform,
+      device: 'desktop',
+      contributions: createContributions(),
+      logger: quietLogger,
+    });
+    const real = globalThis.fetch;
+    const fake = vi.fn<typeof fetch>(() => Promise.resolve(new Response('ok')));
+    globalThis.fetch = fake;
+    try {
+      expect(await (await ctx.web.fetch('https://api.example.com/v1/x')).text()).toBe('ok');
+      await expect(ctx.web.fetch('https://evil.example.com/')).rejects.toThrow('evil.example.com');
+      await expect(ctx.web.fetch('http://api.example.com/')).rejects.toThrow();
+      await expect(ctx.web.fetch('https://api.example.com:8443/')).rejects.toThrow();
+      expect(fake).toHaveBeenCalledTimes(1);
+    } finally {
+      globalThis.fetch = real;
+    }
+  });
+});

@@ -7,6 +7,8 @@ import { localTimestamp } from '../pages/frontmatter';
 import { FILE_SNAPSHOT_LIMIT, saveFileSnapshot } from '../pages/snapshots';
 import { parseRecord, updateRecord } from '../records/records';
 import {
+  MATCH_END,
+  MATCH_START,
   normaliseVaultPath,
   vaultPathOf,
   type DeviceKind,
@@ -57,7 +59,8 @@ type ListKey =
   | 'strokeFilters'
   | 'inkTools'
   | 'inkRecognisers'
-  | 'citationProviders';
+  | 'citationProviders'
+  | 'assistantTools';
 
 export interface ModuleContextHandle {
   ctx: ModuleContext;
@@ -302,7 +305,51 @@ export function createModuleContext(
         await cardStore()?.remove(kind, id);
       },
     },
+    search: {
+      query: async (query, limit = 20) => {
+        if (query.trim() === '') return [];
+        const hits = await deps.platform.index.search(query, Math.max(1, Math.min(limit, 100)));
+        return hits.map((hit) => ({
+          path: hit.path,
+          title: hit.title,
+          snippet: hit.snippet.split(MATCH_START).join('').split(MATCH_END).join(''),
+        }));
+      },
+    },
+    assistant: {
+      register(spec) {
+        checkId('Assistant tool', spec.id);
+        if (!/^[A-Za-z0-9_.-]{1,64}$/.test(spec.id)) {
+          throw new Error(
+            `Assistant tool id '${spec.id}' may only use letters, digits, '.', '_' and '-'`,
+          );
+        }
+        return contribute(
+          'assistantTools',
+          { ...spec, moduleId: id },
+          (t) => t.id === spec.id,
+          `Assistant tool '${spec.id}'`,
+        );
+      },
+      tools: () => deps.contributions.getState().assistantTools,
+    },
     web: {
+      fetch: async (input, init) => {
+        const raw = input instanceof Request ? input.url : String(input);
+        const url = new URL(raw);
+        if (
+          url.protocol !== 'https:' ||
+          url.username ||
+          url.password ||
+          url.port ||
+          !manifest.network.includes(url.hostname)
+        ) {
+          throw new Error(
+            `The module may only reach the sites in its manifest, not ${url.hostname}`,
+          );
+        }
+        return globalThis.fetch(input, init);
+      },
       request: async (request) => {
         const url = new URL(request.url);
         if (

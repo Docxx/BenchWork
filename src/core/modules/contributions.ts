@@ -1,5 +1,6 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type {
+  AssistantToolSpec,
   CitationProviderSpec,
   CommandSpec,
   FileHandlerSpec,
@@ -93,6 +94,8 @@ export interface ContributionsState {
   inkRecognisers: InkRecogniser[];
   /** At most one: the first module to register wins. */
   citationProviders: CitationProvider[];
+  /** Tools modules offer the assistant. */
+  assistantTools: (AssistantToolSpec & { moduleId: string })[];
   /** Goes up when a module asks for citations to be redrawn. */
   citationVersion: number;
 }
@@ -118,6 +121,7 @@ export function createContributions(): Contributions {
     inkTools: [],
     inkRecognisers: [],
     citationProviders: [],
+    assistantTools: [],
     citationVersion: 0,
   }));
 }
