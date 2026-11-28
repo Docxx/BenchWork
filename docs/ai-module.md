@@ -1,0 +1,216 @@
+# AI module: the second brain
+
+Status: **spec, not built**. Written 28 Nov 2026 from Ray's answers. Nothing here is in the
+code yet.
+
+The AI module answers questions from the whole vault, reads papers alongside you, helps at the
+bench and helps you write and plan. It is a module like any other: off by default, switched on
+in Settings > Modules, and switching it off leaves every file as it was.
+
+## Decisions
+
+| Question             | Decided                                                                           |
+| -------------------- | --------------------------------------------------------------------------------- |
+| Where the model runs | A cloud model (Claude), on the PC, the tablet and the phone                       |
+| What it may change   | Nothing without asking: every change is a suggestion you accept or dismiss        |
+| Jobs in scope        | Ask my vault, reading papers, bench and Fly Room, writing and planning            |
+| How it appears       | A side panel that opens on demand and knows the page, PDF or record you have open |
+| Module id and name   | Proposed: `ai`, shown as **Assistant** ("AI" stays in the description)            |
+| Licence              | The Anthropic TypeScript SDK is MIT licensed, so it fits the no-GPL rule          |
+
+## Principles
+
+1. **Your files stay the record.** Answers, summaries and drafts become ordinary pages only when
+   you keep them. Nothing the AI makes is hidden inside the index or the module's folder.
+2. **Every answer shows its sources.** Each claim links to the page, the PDF page, the reference
+   or the record it came from. When the vault holds nothing to back a claim, the answer says so
+   plainly instead of filling the gap.
+3. **Suggest, never act.** Edits, new pages, tasks and filing are shown as suggestions with a
+   preview. Accepting one makes the change through the normal app, so undo and the recycle bin
+   work as usual.
+4. **Private folders stay out.** Folders you mark private are never read, never searched and
+   never sent. Receipts are private by default.
+5. **Hidden until used.** No AI buttons on pages until the module is on, and the panel stays
+   closed until you open it.
+6. **Modules teach it their jobs.** The AI never reads another module's files directly. Each
+   module offers named actions (tools) through the core API, so Fly Room answers stock questions
+   with its own rules for genotypes.
+
+## What it does
+
+### Ask my vault
+
+- Questions in plain words: "What did I decide about the Toll readout, and when?", "Which papers
+  in my library used DptA-mCherry in larvae?", "Where is the Myd88 stock?"
+- The answer streams into the panel with source chips under each paragraph. A chip opens the
+  page at the heading, the PDF at the page and highlight, or the record.
+- Scope buttons above the box: **This page**, **This notebook**, **Whole vault**.
+- Follow-up questions keep the conversation. A conversation can be kept as a page (see Open
+  questions) or thrown away.
+
+### Reading papers
+
+- With a PDF open: **Summarise**, **Methods and strains**, **Key claims**, **Compare with…**
+  another paper in the library.
+- Claims and methods can be sent to the Evidence Shelf as evidence cards, each linked to its
+  PDF page, through the existing reading actions (`ctx.reading`).
+- "What in my library disagrees with this?" searches your references and notes for conflicting
+  results and lists them with sources.
+- PDFs are sent to the model as documents with citations switched on, so each quoted passage
+  comes back with its page number and maps straight to a BenchWork PDF link.
+
+### Bench and Fly Room
+
+- **During a protocol run:** "How long is this incubation?", "What comes after the wash?",
+  answered from the protocol being run, with the step highlighted.
+- **Run notes:** handwritten notes from a run, once recognised, turned into a structured run
+  note as a suggestion.
+- **Stocks:** "Which stocks carry CyO?", "What is due a flip this week?", "Where is Drs-GFP
+  kept?", answered by Fly Room's own actions.
+- **Crossing checks:** reads a line plan and checks each cross against the stock genotypes and,
+  on request, FlyBase. It flags problems such as a transgene placed on the wrong chromosome or
+  a balancer that cannot be followed, with the reason and the source.
+- **Tidying:** flags stocks recorded twice and stocks with no label code.
+
+### Writing and planning
+
+- **Draft from notes:** "Draft the methods for the reporter cross" writes a draft from the
+  chosen pages, citing only references in your library as `[@citekey]`. It appears as a
+  suggestion to insert at the cursor.
+- **Citation check:** marks sentences in a manuscript that make a claim with no citation, and
+  offers references from your library that might support them.
+- **Outline from a mind map:** turns a mind map into a chapter outline page.
+- **Supervisor meeting prep:** gathers what changed since the last meeting note (runs, results,
+  papers read, tasks done and overdue) into a draft agenda.
+- **Action items:** after a meeting note, suggests tasks with dates, to add to Tasks.
+- **Weekly summary:** on request, a short summary of the week: flips due, runs left open,
+  papers unread, deadlines. Never sent or scheduled without being asked.
+
+## How it works
+
+```
+ Side panel (React, in the module)
+        |
+ Conversation loop  ---- model calls ---->  Anthropic Messages API (cloud)
+        |                                    via ctx.ai (core), streamed
+        | tool calls
+        v
+ Tools: vault search, read page, read PDF pages, list items, backlinks
+        + actions offered by other modules (Fly Room, References, Protocol Runner, Tasks)
+        |
+        v
+ Suggestions -> you accept -> ordinary app actions (create page, insert text, add task)
+```
+
+### Retrieval
+
+Phase one needs no new index. The model finds what it needs through tools:
+
+- `search(query, scope)`: the existing full-text index (SQLite FTS5 in
+  `.benchwork/index.sqlite`), with titles, paths and matching snippets.
+- `read(path, part?)`: a page as plain text, a record's fields, or a range of PDF pages.
+- `related(path)`: backlinks, outgoing links and shared tags from the vault graph.
+- `items(kind?)`: records of a kind, such as stocks or protocol runs.
+
+The model searches, reads the best matches and answers, much as a person would. This keeps the
+index disposable and rebuildable, as now.
+
+Phase three may add meaning search (embeddings) to catch questions whose words differ from the
+notes. Embeddings would live in a separate table in the same disposable index. That needs an
+embedding provider and probably a SQLite vector extension, so it waits until phase one shows
+whether keyword search plus the model's own searching is good enough.
+
+### Tools from other modules
+
+A new core extension point, **Assistant tools**, lets any module offer actions:
+
+```ts
+ctx.assistant.register({
+  id: 'flyroom.findStock',
+  title: 'Find fly stocks',
+  description: 'Stocks whose name, genotype or location matches the words given.',
+  input: { query: 'string' },
+  run: async ({ query }) => findStocks(query),
+  // Read-only tools run straight away. Tools that change files return a suggestion.
+  changes: false,
+});
+```
+
+The AI module lists the registered tools to the model. Tools that change files never run
+directly: they return a suggestion, and the change happens when you accept it. With the AI
+module off, registering is harmless and nothing is called.
+
+First tools to offer:
+
+| Module          | Tools                                                                  |
+| --------------- | ---------------------------------------------------------------------- |
+| Core            | search, read, related, items, open page                                |
+| Fly Room        | find stock, stocks due a flip, check genotype, check line plan         |
+| References      | find reference, reference details, send to Evidence Shelf (suggestion) |
+| Protocol Runner | current run and step, protocol steps                                   |
+| Tasks           | open tasks, add task (suggestion)                                      |
+| Meetings        | last meeting with a person, actions from a meeting                     |
+
+### Model and cost
+
+- Default model: Claude Opus 5.5 (`claude-opus-5-5`), with adaptive thinking. Effort is set by
+  the job: `low` for quick questions and lookups, `medium` for summaries, `high` for crossing
+  checks, comparisons and drafting.
+- A model choice in Settings lets you pick a cheaper model (Sonnet 5.5 or Haiku 5.5) for
+  everyday questions.
+- Prompt caching on the fixed instructions and tool list, so follow-up questions cost less.
+- Refusal fallbacks switched on, so a declined request is retried on a fallback model.
+- A running total of the month's spend in Settings, worked out from each reply's token counts.
+
+### Keys and privacy
+
+- You paste your own Anthropic API key in Settings. It is kept in each device's encrypted
+  device storage (`ctx.deviceStorage`), never in the vault and never synced in plain text.
+- The manifest lists `api.anthropic.com` as its only network host, so the module cannot reach
+  anywhere else.
+- Only what a question needs is sent: the question, the passages the tools found, and the
+  current page when you ask about it. The whole vault is never uploaded.
+- Private folders are filtered out inside the core tools, so no module tool can return them.
+- A small "Sent to the AI" list under each answer shows which files were read for it.
+
+### Core additions needed
+
+The AI module needs a little from the core, all through `@core/api`:
+
+| Addition                 | Why                                                                 |
+| ------------------------ | ------------------------------------------------------------------- |
+| `ctx.search`             | Modules cannot search the full-text index today                     |
+| Streaming web requests   | `ctx.web.request` returns the whole body; answers should stream in  |
+| `ctx.assistant` registry | So modules can offer tools without importing each other             |
+| Private folders setting  | A vault setting the core enforces for every module, not only the AI |
+| Side panel slot          | A right-hand panel that knows the open page, PDF and selection      |
+
+### Dependencies to ask about
+
+- `@anthropic-ai/sdk` (MIT): the official SDK, given a custom `fetch` that goes through the
+  platform adapter so the manifest's network rule still applies and Tauri handles the request.
+- Later, for meaning search only: an embeddings provider and a SQLite vector extension.
+
+## Phases
+
+1. **Ask my vault, with sources.** Core: `ctx.search`, streaming requests, the assistant
+   registry, private folders. Module: settings (key, model, private folders), the side panel,
+   the conversation loop, core tools, source chips.
+2. **Reading and bench.** PDF summary, methods and claims to the Evidence Shelf, compare
+   papers. Fly Room tools: find stock, flips due, check genotype, check line plan. Protocol
+   Runner tools.
+3. **Writing and planning.** Draft from notes with library citations, citation check, outline
+   from a mind map, meeting prep, action items to Tasks, weekly summary.
+4. **Meaning search**, if phase one shows keyword search misses too much.
+
+Each phase ships with Vitest tests using a fake model (no network in tests), and a Playwright
+test for the panel: ask a question, see source chips, open a source, accept a suggestion.
+
+## Open questions
+
+- **Private folders:** which folders, besides receipts, are never read?
+- **Spending cap:** a monthly limit that warns before it is reached, and what limit?
+- **Conversations:** kept as pages in the vault (searchable, part of the record), or thrown
+  away when the panel closes?
+- **Voice:** asking by voice on the tablet at the bench, or typing only?
+- **Phone:** should the label app on the phone get a small "ask" box too, or stay as it is?

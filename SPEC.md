@@ -123,6 +123,8 @@ Ten modules, all off by default, ordered by build priority. Onboarding enables a
 | Analysis bridge      | Run local Python scripts (for example Buzzz) on a dataset and attach outputs; desktop only                        | Tauri shell API     | Data viewer |
 | Tasks and Kanban     | Checklists across notes, a Kanban board, due dates                                                                | Core only           | None        |
 
+**AI module (spec, 28 Nov 2026):** a second brain in a side panel that answers from the whole vault with sources, reads papers, helps at the bench and helps with writing and planning. It uses a cloud model, only ever suggests changes, and reaches other modules through tools they register. See [ai-module.md](docs/ai-module.md).
+
 **Later, outside the module list:** full multi-device sync (see Architecture) and the Apple port (iPad and macOS).
 
 ## Architecture

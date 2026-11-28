@@ -96,6 +96,17 @@ architecture is in [SPEC.md](SPEC.md) and feature guides are in `docs/`.
 - [x] Checked on the PC: a PDF the publisher refuses, fetched through the browser window after signing in
 - [ ] The browser window on the tablet
 
+## AI module (spec in [ai-module.md](docs/ai-module.md))
+
+- [ ] Open questions answered: private folders, spending cap, keeping conversations, voice, phone
+- [ ] Ask before adding `@anthropic-ai/sdk`
+- [ ] Core: `ctx.search`, streaming web requests, the assistant tool registry, private folders, side panel slot
+- [ ] Ask my vault: side panel, settings (key, model, private folders), answers with source chips
+- [ ] Reading and bench: PDF summaries, methods and claims to the Evidence Shelf, Fly Room and Protocol Runner tools
+- [ ] Writing and planning: drafts with library citations, citation check, meeting prep, action items to Tasks
+- [ ] Meaning search, only if keyword search proves not enough
+- [ ] Checked on the PC and the tablet
+
 ## Phase 8: Apple port
 
 - [ ] macOS build (needs a Mac or macOS CI runner)
