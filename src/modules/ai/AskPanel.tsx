@@ -1,0 +1,290 @@
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
+import type { ModuleContext } from '@core/api';
+import type { Conversation, Turn } from './conversation';
+import { citedIds, splitCitations, type Source, type SourceBook } from './sources';
+
+/** `**bold**` as bold; everything else as plain text. */
+function inline(text: string, key: string): ReactNode[] {
+  return text
+    .split(/(\*\*[^*]+\*\*)/g)
+    .map((piece, i) =>
+      piece.startsWith('**') && piece.endsWith('**') && piece.length > 4 ? (
+        <strong key={`${key}-${String(i)}`}>{piece.slice(2, -2)}</strong>
+      ) : (
+        piece
+      ),
+    );
+}
+
+function Cite({ source, onOpen }: { source: Source; onOpen: (s: Source) => void }) {
+  return (
+    <button
+      type="button"
+      className="ai-cite"
+      title={`${source.title} (${source.path})`}
+      aria-label={`Source: ${source.title}`}
+      onClick={() => {
+        onOpen(source);
+      }}
+    >
+      {source.id.slice(1)}
+    </button>
+  );
+}
+
+/** One line of an answer, with its citations as small numbered buttons. */
+function Line({
+  text,
+  book,
+  onOpen,
+}: {
+  text: string;
+  book: SourceBook;
+  onOpen: (s: Source) => void;
+}) {
+  return (
+    <>
+      {splitCitations(text, book).map((part, i) =>
+        'text' in part ? (
+          <span key={i}>{inline(part.text, String(i))}</span>
+        ) : 'source' in part ? (
+          <Cite key={i} source={part.source} onOpen={onOpen} />
+        ) : null,
+      )}
+    </>
+  );
+}
+
+/** Paragraphs and `- ` lists, as the model is asked to write them. */
+function Answer({
+  text,
+  book,
+  onOpen,
+}: {
+  text: string;
+  book: SourceBook;
+  onOpen: (s: Source) => void;
+}) {
+  const blocks = text.split(/\n{2,}/).filter((b) => b.trim() !== '');
+  return (
+    <div className="ai-answer">
+      {blocks.map((block, i) => {
+        const lines = block.split('\n');
+        if (lines.every((l) => /^\s*[-*] /.test(l))) {
+          return (
+            <ul key={i}>
+              {lines.map((l, j) => (
+                <li key={j}>
+                  <Line text={l.replace(/^\s*[-*] /, '')} book={book} onOpen={onOpen} />
+                </li>
+              ))}
+            </ul>
+          );
+        }
+        return (
+          <p key={i}>
+            <Line text={block} book={book} onOpen={onOpen} />
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
+function TurnView({
+  turn,
+  busy,
+  book,
+  onOpen,
+  onInsert,
+}: {
+  turn: Turn;
+  busy: boolean;
+  book: SourceBook;
+  onOpen: (s: Source) => void;
+  onInsert: (text: string) => void;
+}) {
+  const cited = citedIds(turn.answer)
+    .map((id) => book.get(id))
+    .filter((s): s is Source => s !== undefined);
+  const working = busy && !turn.done;
+  return (
+    <article className="ai-turn">
+      <p className="ai-question">{turn.question}</p>
+      {working && turn.answer === '' && (
+        <p className="ai-step" role="status">
+          {turn.steps.at(-1) ?? 'Thinking…'}
+        </p>
+      )}
+      {turn.answer !== '' && <Answer text={turn.answer} book={book} onOpen={onOpen} />}
+      {turn.error !== null && (
+        <p className="notice" role="alert">
+          {turn.error}
+        </p>
+      )}
+      {turn.done && turn.error === null && (
+        <>
+          {cited.length > 0 && (
+            <ol className="ai-sources" aria-label="Sources">
+              {cited.map((s) => (
+                <li key={s.id} value={Number(s.id.slice(1))}>
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() => {
+                      onOpen(s);
+                    }}
+                  >
+                    {s.title}
+                  </button>
+                </li>
+              ))}
+            </ol>
+          )}
+          {cited.length === 0 && turn.steps.length > 0 && (
+            <p className="hint">No sources from your vault were cited.</p>
+          )}
+          <div className="ai-turn-actions">
+            <button
+              type="button"
+              className="quiet"
+              onClick={() => {
+                onInsert(turn.answer.replace(/\s*\[S\d+(?:\s*,\s*S\d+)*\]/g, ''));
+              }}
+            >
+              Insert at cursor
+            </button>
+          </div>
+        </>
+      )}
+    </article>
+  );
+}
+
+export function AskPanel({
+  ctx,
+  conversation,
+  page,
+}: {
+  ctx: ModuleContext;
+  conversation: Conversation;
+  page: string | null;
+}) {
+  const state = useSyncExternalStore(conversation.subscribe, conversation.snapshot);
+  const [question, setQuestion] = useState('');
+  const [aboutPage, setAboutPage] = useState(true);
+  const book = conversation.sources();
+
+  const open = (source: Source) => {
+    void ctx.app.open(source.path, source.heading ? { heading: source.heading } : undefined);
+  };
+  const submit = () => {
+    const text = question.trim();
+    if (text === '' || state.busy) return;
+    setQuestion('');
+    void conversation.ask(text, aboutPage ? page : null);
+  };
+
+  return (
+    <section className="ai-panel" aria-label="Assistant">
+      {state.turns.length === 0 ? (
+        <p className="hint ai-empty">
+          Ask about anything in your vault. Answers link to the notes they come from, and each
+          conversation is saved in the Assistant folder.
+        </p>
+      ) : (
+        <div className="ai-turns">
+          {state.turns.map((turn, i) => (
+            <TurnView
+              key={i}
+              turn={turn}
+              busy={state.busy}
+              book={book}
+              onOpen={open}
+              onInsert={(text) => {
+                if (!ctx.app.insertText(text)) ctx.app.notify('Open a page to insert the answer.');
+              }}
+            />
+          ))}
+        </div>
+      )}
+      <form
+        className="ai-ask"
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        <textarea
+          aria-label="Question"
+          placeholder="Ask your vault…"
+          rows={2}
+          value={question}
+          onChange={(e) => {
+            setQuestion(e.target.value);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              submit();
+            }
+          }}
+        />
+        <div className="ai-ask-row">
+          {page !== null && (
+            <label className="ai-about">
+              <input
+                type="checkbox"
+                checked={aboutPage}
+                onChange={(e) => {
+                  setAboutPage(e.target.checked);
+                }}
+              />
+              About this page
+            </label>
+          )}
+          <span className="ai-ask-buttons">
+            {state.turns.length > 0 && !state.busy && (
+              <>
+                {state.page !== null && (
+                  <button
+                    type="button"
+                    className="quiet"
+                    onClick={() => {
+                      if (state.page !== null) void ctx.app.open(state.page);
+                    }}
+                  >
+                    Open saved page
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="quiet"
+                  onClick={() => {
+                    conversation.reset();
+                  }}
+                >
+                  New conversation
+                </button>
+              </>
+            )}
+            {state.busy ? (
+              <button
+                type="button"
+                onClick={() => {
+                  conversation.stop();
+                }}
+              >
+                Stop
+              </button>
+            ) : (
+              <button type="submit" disabled={question.trim() === ''}>
+                Ask
+              </button>
+            )}
+          </span>
+        </div>
+      </form>
+    </section>
+  );
+}

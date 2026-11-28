@@ -1,0 +1,10 @@
+{
+  "id": "ai",
+  "name": "Assistant",
+  "version": "0.1.0",
+  "description": "An AI second brain: ask anything about your vault and get answers that link to your notes",
+  "dependsOn": [],
+  "platforms": ["desktop", "tablet"],
+  "defaultEnabled": false,
+  "network": ["api.anthropic.com"]
+}

@@ -1,0 +1,149 @@
+import { expect, test, type Route } from '@playwright/test';
+
+/** One streamed reply from the Messages API, as server-sent events. */
+function sse(blocks: ({ text: string } | { tool: string; id: string; input: object })[]): string {
+  const events: [string, object][] = [
+    [
+      'message_start',
+      {
+        type: 'message_start',
+        message: {
+          id: 'msg_e2e',
+          type: 'message',
+          role: 'assistant',
+          model: 'claude-opus-5-5',
+          content: [],
+          stop_reason: null,
+          stop_sequence: null,
+          usage: { input_tokens: 1200, output_tokens: 1 },
+        },
+      },
+    ],
+  ];
+  blocks.forEach((block, index) => {
+    if ('text' in block) {
+      events.push(
+        [
+          'content_block_start',
+          { type: 'content_block_start', index, content_block: { type: 'text', text: '' } },
+        ],
+        [
+          'content_block_delta',
+          { type: 'content_block_delta', index, delta: { type: 'text_delta', text: block.text } },
+        ],
+      );
+    } else {
+      events.push(
+        [
+          'content_block_start',
+          {
+            type: 'content_block_start',
+            index,
+            content_block: { type: 'tool_use', id: block.id, name: block.tool, input: {} },
+          },
+        ],
+        [
+          'content_block_delta',
+          {
+            type: 'content_block_delta',
+            index,
+            delta: { type: 'input_json_delta', partial_json: JSON.stringify(block.input) },
+          },
+        ],
+      );
+    }
+    events.push(['content_block_stop', { type: 'content_block_stop', index }]);
+  });
+  const usesTool = blocks.some((b) => 'tool' in b);
+  events.push(
+    [
+      'message_delta',
+      {
+        type: 'message_delta',
+        delta: { stop_reason: usesTool ? 'tool_use' : 'end_turn', stop_sequence: null },
+        usage: { output_tokens: 150 },
+      },
+    ],
+    ['message_stop', { type: 'message_stop' }],
+  );
+  return events.map(([name, data]) => `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`).join('');
+}
+
+const CORS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-headers': '*',
+  'access-control-allow-methods': 'POST, OPTIONS',
+};
+
+test('asks the vault a question and opens the note the answer came from', async ({ page }) => {
+  const sent: { headers: Record<string, string>; body: { messages: unknown[]; model: string } }[] =
+    [];
+  const replies = [
+    sse([{ tool: 'search', id: 'toolu_1', input: { query: 'Toll readout' } }]),
+    sse([{ text: 'You chose **Drs-GFP** as the Toll readout [S1].' }]),
+  ];
+  await page.route('https://api.anthropic.com/**', async (route: Route) => {
+    const request = route.request();
+    if (request.method() === 'OPTIONS') {
+      await route.fulfill({ status: 204, headers: CORS });
+      return;
+    }
+    sent.push({
+      headers: await request.allHeaders(),
+      body: request.postDataJSON() as { messages: unknown[]; model: string },
+    });
+    await route.fulfill({
+      status: 200,
+      headers: { ...CORS, 'content-type': 'text/event-stream' },
+      body: replies[sent.length - 1] ?? sse([{ text: 'No more replies.' }]),
+    });
+  });
+
+  await page.goto('/');
+  await page.evaluate(async () => {
+    const memory = window.__benchworkMemory;
+    if (!memory) throw new Error('Use the memory platform');
+    memory.addFolder('C:/Vault', {
+      '.benchwork/config.json': '{"version":1,"modules":{"ai":{"enabled":true}}}',
+      'Lab/Toll readout.md':
+        '# Toll readout\n\nWe chose Drs-GFP as the Toll readout on 3 November.\n',
+      'Lab/Plan.md': '# Plan\n\nNext week: crosses.\n',
+    });
+    await memory.secureWrite('ai.api-key', JSON.stringify('sk-ant-e2e'));
+    memory.queuePick('C:/Vault');
+  });
+  await page.getByRole('button', { name: 'Open vault', exact: true }).click();
+  const tree = page.getByRole('tree', { name: 'Notebooks' });
+  await tree.getByRole('treeitem', { name: 'Lab' }).click();
+  await tree.getByRole('treeitem', { name: 'Plan' }).click();
+  await expect(page.getByRole('textbox', { name: 'Page title' })).toHaveValue('Plan');
+
+  await page.getByRole('tab', { name: 'Assistant' }).click();
+  const panel = page.getByRole('region', { name: 'Assistant' });
+  await panel
+    .getByRole('textbox', { name: 'Question' })
+    .fill('What did I pick as the Toll readout?');
+  await panel.getByRole('button', { name: 'Ask', exact: true }).click();
+
+  await expect(panel.getByText('Drs-GFP', { exact: true })).toBeVisible();
+  expect(sent).toHaveLength(2);
+  expect(sent[0]?.headers.authorization).toBe('Bearer sk-ant-e2e');
+  expect(sent[0]?.headers['anthropic-beta']).toContain('server-side-fallback');
+  expect(sent[0]?.body.model).toBe('claude-opus-5-5');
+  expect(JSON.stringify(sent[0]?.body.messages)).toContain('Lab/Plan.md');
+  // The search ran in the vault, and its result went back to the model.
+  expect(JSON.stringify(sent[1]?.body.messages)).toContain('We chose Drs-GFP');
+
+  await panel.getByRole('button', { name: 'Source: Toll readout' }).first().click();
+  await expect(page.getByRole('textbox', { name: 'Page title' })).toHaveValue('Toll readout');
+
+  // The conversation was saved as a page, with the source as a link.
+  const saved = () =>
+    page.evaluate(() => {
+      const files = window.__benchworkMemory?.snapshot() ?? {};
+      const path = Object.keys(files).find((p) => p.startsWith('Assistant/'));
+      return path === undefined ? '' : (files[path] ?? '');
+    });
+  await expect.poll(saved).toContain('What did I pick as the Toll readout?');
+  expect(await saved()).toMatch(/\[\[(Lab\/)?Toll readout\|S1\]\]/);
+});
