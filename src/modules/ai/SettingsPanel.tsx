@@ -38,9 +38,9 @@ export function SettingsPanel({ ctx, store }: { ctx: ModuleContext; store: Setti
   return (
     <div className="ai-settings">
       <p>
-        The assistant answers from your vault using Claude, a cloud model from Anthropic. When you
-        ask something, your question and the notes it reads to answer are sent to Anthropic. You
-        need your own API key from the Anthropic Console.
+        Morgan answers from your vault using Claude, a cloud model from Anthropic. When you ask
+        something, your question and the notes it reads to answer are sent to Anthropic. You need
+        your own API key from the Anthropic Console.
       </p>
 
       <h4>API key</h4>
@@ -128,7 +128,7 @@ export function SettingsPanel({ ctx, store }: { ctx: ModuleContext; store: Setti
       </p>
 
       <h4>Private folders</h4>
-      <p className="hint">The assistant never searches or reads these folders.</p>
+      <p className="hint">Morgan never searches or reads these folders.</p>
       <div className="ai-folders">
         {shown.map((folder) => (
           <label key={folder}>

@@ -112,8 +112,8 @@ export function buildTools(
       const path = text(input, 'path');
       if (!readable(path, settings))
         return `${path} cannot be read: it is private or not a vault file.`;
-      if (/\.pdf$/i.test(path)) return 'PDFs cannot be read by the assistant yet.';
-      if (!TEXT_FILES.test(path)) return `${path} is not a page or record the assistant can read.`;
+      if (/\.pdf$/i.test(path)) return 'PDFs cannot be read by Morgan yet.';
+      if (!TEXT_FILES.test(path)) return `${path} is not a page or record Morgan can read.`;
       if (!(await ctx.vault.exists(path))) return `There is no file at ${path}.`;
       const all = await ctx.vault.readText(path);
       const offset = Math.max(0, number(input, 'offset', 0));

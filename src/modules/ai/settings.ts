@@ -45,7 +45,7 @@ export const DEFAULT_SETTINGS: AiSettings = {
 };
 
 /** Where conversations are saved, and a folder the assistant does not search. */
-export const CONVERSATIONS_FOLDER = 'Assistant';
+export const CONVERSATIONS_FOLDER = 'Morgan';
 
 const SETTINGS_FILE = 'settings.json';
 const SPEND_FILE = 'spend.json';

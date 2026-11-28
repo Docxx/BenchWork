@@ -9,17 +9,17 @@ in Settings > Modules, and switching it off leaves every file as it was.
 
 ## Decisions
 
-| Question             | Decided                                                                           |
-| -------------------- | --------------------------------------------------------------------------------- |
-| Where the model runs | A cloud model (Claude), on the PC and the tablet                                  |
-| What it may change   | Nothing without asking: every change is a suggestion you accept or dismiss        |
-| Jobs in scope        | Ask my vault, reading papers, bench and Fly Room, writing and planning            |
-| How it appears       | A side panel that opens on demand and knows the page, PDF or record you have open |
-| Conversations        | Always saved, one page each, in the `Assistant` folder                            |
-| Spending             | Stops at $10 a month by default; the limit is a setting, 0 means none             |
-| Private folders      | None to start with; chosen in the Assistant settings                              |
-| Module id and name   | `ai`, shown as **Assistant** ("AI" stays in the description)                      |
-| Licence              | `@anthropic-ai/sdk` is Apache-2.0 (MIT before 1.0), so it fits the no-GPL rule    |
+| Question             | Decided                                                                                                   |
+| -------------------- | --------------------------------------------------------------------------------------------------------- |
+| Where the model runs | A cloud model (Claude), on the PC and the tablet                                                          |
+| What it may change   | Nothing without asking: every change is a suggestion you accept or dismiss                                |
+| Jobs in scope        | Ask my vault, reading papers, bench and Fly Room, writing and planning                                    |
+| How it appears       | A side panel that opens on demand and knows the page, PDF or record you have open                         |
+| Conversations        | Always saved, one page each, in the `Morgan` folder                                                       |
+| Spending             | Stops at $10 a month by default; the limit is a setting, 0 means none                                     |
+| Private folders      | None to start with; chosen in the Morgan settings                                                         |
+| Module id and name   | `ai`, shown as **Morgan**, after Thomas Hunt Morgan of the first fly room ("AI" stays in the description) |
+| Licence              | `@anthropic-ai/sdk` is Apache-2.0 (MIT before 1.0), so it fits the no-GPL rule                            |
 
 ## Principles
 

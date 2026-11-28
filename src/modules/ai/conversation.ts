@@ -35,7 +35,7 @@ export type Send = (
 /** Most model calls for one question, so a confused loop cannot run up a bill. */
 export const MAX_STEPS = 12;
 
-export const SYSTEM = `You are the assistant inside BenchWork, a research notebook. You answer questions from the person's own vault: their notes, lab records, protocols, meeting notes and literature notes.
+export const SYSTEM = `You are Morgan, the assistant inside BenchWork, a research notebook. You answer questions from the person's own vault: their notes, lab records, protocols, meeting notes and literature notes.
 
 How to work:
 - Use the tools to find and read what you need before answering. When a search finds little, try other words: the search matches words, not meaning. Read the most relevant results rather than relying on snippets alone.
@@ -157,12 +157,12 @@ export class Conversation {
       const settings = await this.settings.load();
       const key = await this.settings.key();
       if (key === null) {
-        throw new Error('Add your Anthropic API key in Settings, under Modules, Assistant.');
+        throw new Error('Add your Anthropic API key in Settings, under Modules, Morgan.');
       }
       const spent = await this.settings.spent(this.now());
       if (settings.monthlyLimit > 0 && spent >= settings.monthlyLimit) {
         throw new Error(
-          `This month's spend has reached $${settings.monthlyLimit.toFixed(2)}. Raise the limit in the Assistant settings to keep asking.`,
+          `This month's spend has reached $${settings.monthlyLimit.toFixed(2)}. Raise the limit in the Morgan settings to keep asking.`,
         );
       }
       const opening = [`Today is ${today(this.now())}.`];
@@ -259,9 +259,7 @@ export class Conversation {
       if (signal.aborted) throw new Error('Stopped.');
       this.history.push({ role: 'user', content: results });
     }
-    throw new Error(
-      'The assistant took too many steps without answering. Try a narrower question.',
-    );
+    throw new Error('Morgan took too many steps without answering. Try a narrower question.');
   }
 
   /** Writes the conversation to its page, giving it one on the first answer. */
@@ -283,12 +281,12 @@ export class Conversation {
     }
     const blocks: string[] = [
       '---',
-      'tags: [assistant]',
+      'tags: [morgan]',
       '---',
       '',
       `# ${titleFrom(first.question)}`,
       '',
-      `A conversation with the assistant (${MODELS[settings.model].label.split(':')[0] ?? settings.model}), ${today(this.now())}.`,
+      `A conversation with Morgan (${MODELS[settings.model].label.split(':')[0] ?? settings.model}), ${today(this.now())}.`,
     ];
     for (const turn of turns) {
       blocks.push('', '## Question', '', turn.question, '', '## Answer', '');

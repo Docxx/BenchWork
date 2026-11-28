@@ -118,8 +118,8 @@ test('asks the vault a question and opens the note the answer came from', async 
   await tree.getByRole('treeitem', { name: 'Plan' }).click();
   await expect(page.getByRole('textbox', { name: 'Page title' })).toHaveValue('Plan');
 
-  await page.getByRole('tab', { name: 'Assistant' }).click();
-  const panel = page.getByRole('region', { name: 'Assistant' });
+  await page.getByRole('tab', { name: 'Morgan' }).click();
+  const panel = page.getByRole('region', { name: 'Morgan' });
   await panel
     .getByRole('textbox', { name: 'Question' })
     .fill('What did I pick as the Toll readout?');
@@ -141,7 +141,7 @@ test('asks the vault a question and opens the note the answer came from', async 
   const saved = () =>
     page.evaluate(() => {
       const files = window.__benchworkMemory?.snapshot() ?? {};
-      const path = Object.keys(files).find((p) => p.startsWith('Assistant/'));
+      const path = Object.keys(files).find((p) => p.startsWith('Morgan/'));
       return path === undefined ? '' : (files[path] ?? '');
     });
   await expect.poll(saved).toContain('What did I pick as the Toll readout?');

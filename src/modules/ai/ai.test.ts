@@ -94,14 +94,14 @@ describe('assistant tools', () => {
     const vault = fakeVault({
       'Lab/Toll.md': 'Toll readout is Drs-GFP',
       'Admin/Toll invoice.md': 'Toll invoice',
-      'Assistant/2026-11-27 Toll.md': 'Toll answer',
+      'Morgan/2026-11-27 Toll.md': 'Toll answer',
     });
     const book = new SourceBook();
     const tools = buildTools(vault.ctx, parseSettings({ privateFolders: ['Admin'] }), book);
     const out = await tools.get('search')?.run({ query: 'Toll' });
     expect(out).toContain('[S1] Toll (Lab/Toll.md)');
     expect(out).not.toContain('Admin');
-    expect(out).not.toContain('Assistant/');
+    expect(out).not.toContain('Morgan/');
     expect(await tools.get('read')?.run({ path: 'Admin/Toll invoice.md' })).toContain('private');
   });
 
@@ -184,7 +184,7 @@ describe('a conversation', () => {
     });
 
     const page = chat.snapshot().page;
-    expect(page).toBe('Assistant/2026-11-28 What did I pick as the Toll readout.md');
+    expect(page).toBe('Morgan/2026-11-28 What did I pick as the Toll readout.md');
     const saved = vault.files.get(page ?? '') ?? '';
     expect(saved).toContain('You chose Drs-GFP on 3 November [[Lab/Toll|S1]].');
     expect(saved).toContain('- S1: [[Lab/Toll|Toll]]');

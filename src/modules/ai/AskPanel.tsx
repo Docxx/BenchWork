@@ -186,11 +186,11 @@ export function AskPanel({
   };
 
   return (
-    <section className="ai-panel" aria-label="Assistant">
+    <section className="ai-panel" aria-label="Morgan">
       {state.turns.length === 0 ? (
         <p className="hint ai-empty">
           Ask about anything in your vault. Answers link to the notes they come from, and each
-          conversation is saved in the Assistant folder.
+          conversation is saved in the Morgan folder.
         </p>
       ) : (
         <div className="ai-turns">
@@ -217,7 +217,7 @@ export function AskPanel({
       >
         <textarea
           aria-label="Question"
-          placeholder="Ask your vault…"
+          placeholder="Ask Morgan…"
           rows={2}
           value={question}
           onChange={(e) => {

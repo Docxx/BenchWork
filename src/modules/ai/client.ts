@@ -13,11 +13,11 @@ const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 export function explain(err: unknown, sdk: typeof import('@anthropic-ai/sdk')): Error {
   const { default: Anthropic } = sdk;
   if (err instanceof Anthropic.AuthenticationError) {
-    return new Error('Anthropic did not accept the API key. Check it in the Assistant settings.');
+    return new Error('Anthropic did not accept the API key. Check it in the Morgan settings.');
   }
   if (err instanceof Anthropic.PermissionDeniedError) {
     return new Error(
-      'This API key is not allowed to use that model. Choose another in the Assistant settings.',
+      'This API key is not allowed to use that model. Choose another in the Morgan settings.',
     );
   }
   if (err instanceof Anthropic.RateLimitError) {

@@ -58,7 +58,7 @@ it('asks, shows the answer with numbered sources, and opens a source', async () 
   expect(vault.inserted[0]).toBe('The readout is **Drs-GFP**.\n\n- Chosen in November');
 
   fireEvent.click(screen.getByRole('button', { name: 'Open saved page' }));
-  expect(vault.opened.at(-1)).toMatch(/^Assistant\/2026-11-28 /);
+  expect(vault.opened.at(-1)).toMatch(/^Morgan\/2026-11-28 /);
 
   fireEvent.click(screen.getByRole('button', { name: 'New conversation' }));
   expect(screen.getByText(/Ask about anything in your vault/)).toBeTruthy();

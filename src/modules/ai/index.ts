@@ -18,7 +18,7 @@ export default defineModule({
     });
     ctx.views.registerWidget({
       id: 'ai.ask',
-      title: 'Assistant',
+      title: 'Morgan',
       icon: createElement(Sparkles, { size: 17, 'aria-hidden': true }),
       starts: { side: true },
       render: (page) => createElement(AskPanel, { ctx, conversation, page }),
