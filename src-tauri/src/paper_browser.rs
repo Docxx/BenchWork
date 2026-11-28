@@ -18,6 +18,14 @@ fn is_pdf(bytes: &[u8]) -> bool {
 }
 
 #[cfg_attr(mobile, allow(dead_code))]
+/// Whether a PDF has its end marker, so it is not still being written.
+fn is_complete(bytes: &[u8]) -> bool {
+    bytes[bytes.len().saturating_sub(2048)..]
+        .windows(5)
+        .any(|s| s == b"%%EOF")
+}
+
+#[cfg_attr(mobile, allow(dead_code))]
 /// What a finished download means: the PDF, a reason to stop, or nothing
 /// (not a PDF, such as a supplement page; keep waiting for the PDF).
 fn judge(bytes: std::io::Result<Vec<u8>>) -> Option<Result<Vec<u8>, String>> {
@@ -75,6 +83,7 @@ mod window {
                     *destination = self
                         .folder
                         .join(format!("{}-{n}.download", std::process::id()));
+                    self.watch(destination.clone());
                 }
                 DownloadEvent::Finished {
                     path: Some(path),
@@ -90,6 +99,42 @@ mod window {
                 _ => {}
             }
             true
+        }
+
+        /// Waits for a download to land, as the webview does not always say
+        /// when one started in a new window has finished. The file appears
+        /// under its name only once complete; it must also stop growing.
+        fn watch(&self, path: PathBuf) {
+            let catch = self.clone();
+            std::thread::spawn(move || {
+                let mut last = None;
+                let mut steady = 0;
+                for _ in 0..(30 * 60 * 4) {
+                    std::thread::sleep(std::time::Duration::from_millis(250));
+                    if catch.reply.lock().map(|r| r.is_none()).unwrap_or(true) {
+                        return;
+                    }
+                    let size = std::fs::metadata(&path).ok().map(|m| m.len());
+                    steady = if size.is_some() && size == last {
+                        steady + 1
+                    } else {
+                        0
+                    };
+                    last = size;
+                    if steady < 4 {
+                        continue;
+                    }
+                    let bytes = std::fs::read(&path);
+                    if bytes.as_ref().is_ok_and(|b| !super::is_complete(b)) && steady < 40 {
+                        continue;
+                    }
+                    let _ = std::fs::remove_file(&path);
+                    if let Some(result) = super::judge(bytes) {
+                        catch.deliver(result);
+                    }
+                    return;
+                }
+            });
         }
 
         /// A window for the paper, or for a page the paper's site opens.
@@ -133,6 +178,10 @@ mod window {
             .map_err(|e| e.to_string())?
             .join("paper-downloads");
         std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+        // Leftovers from an earlier window are never wanted.
+        for entry in std::fs::read_dir(&folder).into_iter().flatten().flatten() {
+            let _ = std::fs::remove_file(entry.path());
+        }
         let (tx, rx) = tokio::sync::oneshot::channel();
         let catch = Catch {
             app,
@@ -184,6 +233,16 @@ mod tests {
         assert_eq!(judge(Err(std::io::Error::other("gone"))), None);
         let big = vec![b'%'; (LIMIT + 1) as usize];
         assert!(matches!(judge(Ok(big)), Some(Err(_))));
+    }
+
+    #[test]
+    fn knows_a_pdf_that_is_still_being_written() {
+        assert!(is_complete(
+            b"%PDF-1.7 body
+%%EOF
+"
+        ));
+        assert!(!is_complete(b"%PDF-1.7 body, cut off"));
     }
 
     #[test]
