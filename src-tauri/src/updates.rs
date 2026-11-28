@@ -13,6 +13,7 @@ use tauri::Emitter;
 const API: &str = "https://178.62.50.124/updates/latest.json";
 const CERTIFICATE: &str = include_str!("../update-server.pem");
 const MAX_INSTALLER: u64 = 800 * 1024 * 1024;
+const INSTALLER_ARGS: [&str; 3] = ["/P", "/UPDATE", "/R"];
 #[derive(Clone, Deserialize)]
 struct Asset {
     name: String,
@@ -311,7 +312,10 @@ impl Updates {
         if !cfg!(windows) {
             return Err("Use the Android system installer on this device".into());
         }
+        // Passive: a progress bar only, no questions. Update: replace the
+        // installed copy in place. R: start BenchWork again when done.
         std::process::Command::new(Path::new(&installer.path))
+            .args(INSTALLER_ARGS)
             .spawn()
             .map_err(|_| "The installer could not start. Your work has been saved.")?;
         Ok(())
@@ -368,6 +372,13 @@ mod tests {
         ));
         assert!(!asset_url("http://178.62.50.124/updates/installer.exe"));
         assert!(!asset_url("https://evil.example/updates/installer.exe"));
+    }
+    #[test]
+    fn installs_without_questions_and_restarts() {
+        for flag in ["/P", "/UPDATE", "/R"] {
+            assert!(INSTALLER_ARGS.contains(&flag));
+        }
+        assert!(!INSTALLER_ARGS.contains(&"/S"));
     }
     #[test]
     fn refuses_installation_before_verification_or_after_tampering() {
