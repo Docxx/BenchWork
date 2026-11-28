@@ -98,10 +98,11 @@ architecture is in [SPEC.md](SPEC.md) and feature guides are in `docs/`.
 
 ## AI module (spec in [ai-module.md](docs/ai-module.md))
 
-- [ ] Open questions answered: private folders, spending cap, keeping conversations, voice, phone
-- [ ] Ask before adding `@anthropic-ai/sdk`
-- [ ] Core: `ctx.search`, streaming web requests, the assistant tool registry, private folders, side panel slot
-- [ ] Ask my vault: side panel, settings (key, model, private folders), answers with source chips
+- [ ] Open questions answered: voice, phone
+- [x] Ask before adding `@anthropic-ai/sdk`
+- [x] Core: `ctx.search`, `ctx.web.fetch`, the assistant tool registry
+- [x] Ask my vault: side panel, settings (key, model, limit, private folders), answers with source chips, conversations saved as pages
+- [ ] Ask my vault checked with a real API key on the PC
 - [ ] Reading and bench: PDF summaries, methods and claims to the Evidence Shelf, Fly Room and Protocol Runner tools
 - [ ] Writing and planning: drafts with library citations, citation check, meeting prep, action items to Tasks
 - [ ] Meaning search, only if keyword search proves not enough

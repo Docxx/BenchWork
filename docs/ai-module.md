@@ -1,7 +1,7 @@
 # AI module: the second brain
 
-Status: **spec, not built**. Written 28 Nov 2026 from Ray's answers. Nothing here is in the
-code yet.
+Status: **phase one built** (28 Nov 2026): ask my vault, with sources. Phases two to four are
+still plans. The module lives in `src/modules/ai/`.
 
 The AI module answers questions from the whole vault, reads papers alongside you, helps at the
 bench and helps you write and plan. It is a module like any other: off by default, switched on
@@ -11,12 +11,15 @@ in Settings > Modules, and switching it off leaves every file as it was.
 
 | Question             | Decided                                                                           |
 | -------------------- | --------------------------------------------------------------------------------- |
-| Where the model runs | A cloud model (Claude), on the PC, the tablet and the phone                       |
+| Where the model runs | A cloud model (Claude), on the PC and the tablet                                  |
 | What it may change   | Nothing without asking: every change is a suggestion you accept or dismiss        |
 | Jobs in scope        | Ask my vault, reading papers, bench and Fly Room, writing and planning            |
 | How it appears       | A side panel that opens on demand and knows the page, PDF or record you have open |
-| Module id and name   | Proposed: `ai`, shown as **Assistant** ("AI" stays in the description)            |
-| Licence              | The Anthropic TypeScript SDK is MIT licensed, so it fits the no-GPL rule          |
+| Conversations        | Always saved, one page each, in the `Assistant` folder                            |
+| Spending             | Stops at $10 a month by default; the limit is a setting, 0 means none             |
+| Private folders      | None to start with; chosen in the Assistant settings                              |
+| Module id and name   | `ai`, shown as **Assistant** ("AI" stays in the description)                      |
+| Licence              | `@anthropic-ai/sdk` is Apache-2.0 (MIT before 1.0), so it fits the no-GPL rule    |
 
 ## Principles
 
@@ -170,25 +173,30 @@ First tools to offer:
   anywhere else.
 - Only what a question needs is sent: the question, the passages the tools found, and the
   current page when you ask about it. The whole vault is never uploaded.
-- Private folders are filtered out inside the core tools, so no module tool can return them.
-- A small "Sent to the AI" list under each answer shows which files were read for it.
+- Private folders are filtered out by the assistant's own tools, and sources from other
+  modules' tools inside a private folder are dropped. (Phase one keeps this in the module; it
+  can move into the core if other modules need it.)
+- Each answer lists the notes it cites, under the answer and in the saved page.
 
 ### Core additions needed
 
 The AI module needs a little from the core, all through `@core/api`:
 
-| Addition                 | Why                                                                 |
-| ------------------------ | ------------------------------------------------------------------- |
-| `ctx.search`             | Modules cannot search the full-text index today                     |
-| Streaming web requests   | `ctx.web.request` returns the whole body; answers should stream in  |
-| `ctx.assistant` registry | So modules can offer tools without importing each other             |
-| Private folders setting  | A vault setting the core enforces for every module, not only the AI |
-| Side panel slot          | A right-hand panel that knows the open page, PDF and selection      |
+| Addition                 | Why                                                              |
+| ------------------------ | ---------------------------------------------------------------- |
+| `ctx.search`             | Modules cannot search the full-text index today                  |
+| `ctx.web.fetch`          | A streaming `fetch` limited to the manifest's hosts, for the SDK |
+| `ctx.assistant` registry | So modules can offer tools without importing each other          |
 
-### Dependencies to ask about
+Built in phase one. The side panel needed no new slot: the assistant is a widget beside pages,
+which already knows the open page. The app's content security policy also allows
+`https://api.anthropic.com`.
 
-- `@anthropic-ai/sdk` (MIT): the official SDK, given a custom `fetch` that goes through the
-  platform adapter so the manifest's network rule still applies and Tauri handles the request.
+### Dependencies
+
+- `@anthropic-ai/sdk` 1.8.0, pinned (approved 28 Nov 2026): the official SDK, given the
+  module's own `fetch` so the manifest's network rule still applies. It is loaded the first
+  time a question is asked. Version 1 sends the API key as a bearer token.
 - Later, for meaning search only: an embeddings provider and a SQLite vector extension.
 
 ## Phases
@@ -208,9 +216,5 @@ test for the panel: ask a question, see source chips, open a source, accept a su
 
 ## Open questions
 
-- **Private folders:** which folders, besides receipts, are never read?
-- **Spending cap:** a monthly limit that warns before it is reached, and what limit?
-- **Conversations:** kept as pages in the vault (searchable, part of the record), or thrown
-  away when the panel closes?
 - **Voice:** asking by voice on the tablet at the bench, or typing only?
 - **Phone:** should the label app on the phone get a small "ask" box too, or stay as it is?
