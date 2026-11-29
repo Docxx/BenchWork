@@ -1017,3 +1017,30 @@ test('practises a viva from a chapter and saves the feedback page', async ({ pag
   await page.getByRole('button', { name: 'Open the feedback' }).click();
   await expect(page.getByRole('textbox', { name: 'Page title' })).toHaveValue(/Viva practice/);
 });
+
+test('offers nothing from Morgan on a page in a private folder', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(async () => {
+    const memory = window.__benchworkMemory;
+    if (!memory) throw new Error('Use the memory platform');
+    memory.addFolder('C:/Vault', {
+      '.benchwork/config.json': '{"version":1,"modules":{"ai":{"enabled":true}}}',
+      '.benchwork/modules/ai/settings.json': JSON.stringify({ privateFolders: ['Health'] }),
+      'Health/Notes.md': '# Notes\n\nPrivate.\n',
+      'Lab/Plan.md': '# Plan\n\nCrosses next week.\n',
+    });
+    await memory.secureWrite('ai.api-key', JSON.stringify('sk-ant-e2e'));
+    memory.queuePick('C:/Vault');
+  });
+  await page.getByRole('button', { name: 'Open vault', exact: true }).click();
+  const tree = page.getByRole('tree', { name: 'Notebooks' });
+  await tree.getByRole('treeitem', { name: 'Lab' }).click();
+  await tree.getByRole('treeitem', { name: 'Plan' }).click();
+  await expect(page.getByRole('button', { name: 'Summarise this page' })).toBeVisible();
+
+  await tree.getByRole('treeitem', { name: 'Health' }).click();
+  await tree.getByRole('treeitem', { name: 'Notes' }).click();
+  await expect(page.getByRole('textbox', { name: 'Page title' })).toHaveValue('Notes');
+  await expect(page.locator('.assistant-action')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'More from Morgan' })).toHaveCount(0);
+});

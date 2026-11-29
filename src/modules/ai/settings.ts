@@ -113,14 +113,21 @@ export function costOf(model: ModelId, usage: Usage): number {
 }
 
 export class SettingsStore {
+  /** The settings as last read or saved, for checks that cannot wait; null before the first read. */
+  current: AiSettings | null = null;
+
   constructor(private readonly ctx: ModuleContext) {}
 
   async load(): Promise<AiSettings> {
-    return parseSettings(await this.ctx.storage.read(SETTINGS_FILE));
+    const settings = parseSettings(await this.ctx.storage.read(SETTINGS_FILE));
+    this.current = settings;
+    return settings;
   }
 
   async save(settings: AiSettings): Promise<void> {
-    await this.ctx.storage.write(SETTINGS_FILE, parseSettings(settings));
+    const clean = parseSettings(settings);
+    await this.ctx.storage.write(SETTINGS_FILE, clean);
+    this.current = clean;
   }
 
   async key(): Promise<string | null> {

@@ -42,9 +42,10 @@ export function describeRun(run: Entry, full: boolean): string {
     .join('\n');
 }
 
+/** Runs the assistant may see, newest first: none from private folders. */
 async function runs(ctx: ModuleContext): Promise<Entry[]> {
   return (await loadEntries(ctx))
-    .filter((e) => e.type === 'run')
+    .filter((e) => e.type === 'run' && ctx.assistant.readable(e.path))
     .sort((a, b) => text(b.data['start']).localeCompare(text(a.data['start'])));
 }
 

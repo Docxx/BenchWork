@@ -26,7 +26,16 @@ async function sourceOf(
   ref: Reference,
 ): Promise<AssistantSource> {
   const note = await ctx.app.resolveLink(ref.key, null).catch(() => null);
-  return { path: note ?? library.current().path, title: shortLabel(ref) };
+  // A literature note in a private folder is not linked; the details come from the library.
+  const linked = note !== null && ctx.assistant.readable(note) ? note : null;
+  return { path: linked ?? library.current().path, title: shortLabel(ref) };
+}
+
+/** Why the library cannot be used, when it is in a private folder; null when it can. */
+function privateLibrary(ctx: ModuleContext, library: LibraryState): string | null {
+  return ctx.assistant.readable(library.current().path)
+    ? null
+    : 'The reference library is in a private folder, so it cannot be searched.';
 }
 
 export function referenceTools(ctx: ModuleContext, library: LibraryState): AssistantToolSpec[] {
@@ -43,6 +52,8 @@ export function referenceTools(ctx: ModuleContext, library: LibraryState): Assis
       required: ['query'],
       async run(input) {
         await library.ready;
+        const hidden = privateLibrary(ctx, library);
+        if (hidden !== null) return { text: hidden };
         const query = stringInput(input, 'query');
         const raw = input['limit'];
         const limit = Math.max(1, Math.min(typeof raw === 'number' ? Math.floor(raw) : 10, 25));
@@ -67,6 +78,8 @@ export function referenceTools(ctx: ModuleContext, library: LibraryState): Assis
       required: ['key'],
       async run(input) {
         await library.ready;
+        const hidden = privateLibrary(ctx, library);
+        if (hidden !== null) return { text: hidden };
         const key = stringInput(input, 'key');
         const ref = library.refs.get(key);
         if (!ref) return { text: `No reference has the key ${key}.` };
@@ -305,7 +318,10 @@ export function compareAction(ctx: ModuleContext): AssistantActionSpec {
     where: 'pdf',
     shows: (target) => target.path.toLowerCase().endsWith('.pdf'),
     async ask(target) {
-      const others = (await libraryPdfs(ctx)).filter((p) => p !== target.path);
+      // Only papers the assistant may read are offered.
+      const others = (await libraryPdfs(ctx)).filter(
+        (p) => p !== target.path && ctx.assistant.readable(p),
+      );
       if (others.length === 0)
         throw new Error('There is no other PDF in the reading library to compare with.');
       const other = await ctx.app.choose({

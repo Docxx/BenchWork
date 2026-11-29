@@ -45,6 +45,7 @@ function fakeCtx(files: Record<string, string>, chosen: string | null) {
     }));
   };
   const ctx = {
+    assistant: { readable: () => true },
     vault: {
       readText: (path: string) => {
         const text = vault.get(path);

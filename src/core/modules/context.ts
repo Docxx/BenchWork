@@ -18,7 +18,7 @@ import {
 } from '../platform';
 import { VAULT_DIR } from '../vault/vaultConfig';
 import type { Contributions, ContributionsState } from './contributions';
-import { assistantActionsFor, runAssistantAction } from './contributions';
+import { assistantActionsFor, handlerReads, runAssistantAction } from './contributions';
 import type { ModuleManifest } from './manifest';
 import { defaultAppearance, type Appearance } from '../settings/appearance';
 
@@ -369,6 +369,10 @@ export function createModuleContext(
         );
       },
       name: () => deps.contributions.getState().assistantHandlers[0]?.name ?? null,
+      readable: (path) => {
+        const handler = deps.contributions.getState().assistantHandlers[0];
+        return handler ? handlerReads(handler, path) : true;
+      },
       subscribe(listener) {
         const stop = deps.contributions.subscribe((now, before) => {
           if (

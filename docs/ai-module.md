@@ -649,9 +649,22 @@ Built in phase two step three:
   anywhere else.
 - Only what a question needs is sent: the question, the passages the tools found, and the
   current page when you ask about it. The whole vault is never uploaded.
-- Private folders are filtered out by the assistant's own tools, and sources from other
-  modules' tools inside a private folder are dropped. (Phase one keeps this in the module; it
-  can move into the core if other modules need it.)
+- Private folders are never sent, by any route (checked after phase four):
+  - The core asks the answering module `readable(path)` (its handler's `readable`), which
+    Morgan answers from its settings. Modules use it as `ctx.assistant.readable`.
+  - No option shows on a file Morgan may not read, and running one on it is refused before
+    its question is built. Morgan registers only once its settings are read, so nothing shows
+    before private folders are known.
+  - Every module tool leaves out records and pages Morgan may not read (Tasks, Meeting
+    Organiser, Protocol Runner, Fly room, References), and lists every file it draws on as a
+    source. As a safety net, a tool answer whose sources include a private file is held back
+    whole: "none of it was sent".
+  - Options that put another file into the question check it too: Add to mind map from a
+    PDF (the map), the last meeting in Prepare for this meeting, links on an outline, and
+    the papers offered to choose for comparing or adding to a map.
+- The key is kept per device (Windows' per-user encryption on the PC, the Android Keystore on
+  the tablet), so each device needs it entered once. Settings, private folders and the
+  month's spend live in `.benchwork/modules/ai/` and sync with the vault.
 - Each answer lists the notes it cites, under the answer and in the saved page.
 
 ### Core additions needed

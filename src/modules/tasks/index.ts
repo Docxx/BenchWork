@@ -31,7 +31,8 @@ export default defineModule({
       reminders.stop();
     });
     // What Morgan can look up; harmless while the AI module is off.
-    for (const tool of taskTools(store)) ctx.assistant.register(tool);
+    for (const tool of taskTools(store, (path) => ctx.assistant.readable(path)))
+      ctx.assistant.register(tool);
 
     ctx.views.registerPageView({
       id: VIEW,

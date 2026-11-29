@@ -105,7 +105,17 @@ function crossSummary(c: Cross, timings: Parameters<typeof steps>[2]): string {
 
 /** Fly room's tools, read from the store as it is now. */
 export function flyTools(ctx: ModuleContext, store: FlyStore): AssistantToolSpec[] {
-  const snap = () => store.snapshot();
+  // Only records the assistant may see: none from private folders.
+  const snap = () => {
+    const all = store.snapshot();
+    const seen = (r: { path: string }) => ctx.assistant.readable(r.path);
+    return {
+      ...all,
+      stocks: all.stocks.filter(seen),
+      crosses: all.crosses.filter(seen),
+      lines: all.lines.filter(seen),
+    };
+  };
   const result = (text: string, records: { path: string; name: string }[]): AssistantToolResult =>
     records.length > 0 ? { text, sources: records.map(source) } : { text };
 

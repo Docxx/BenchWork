@@ -39,7 +39,11 @@ export function fakeVault(
         );
       },
     },
-    assistant: { tools: () => options.tools ?? [], register: () => ({ dispose: () => undefined }) },
+    assistant: {
+      tools: () => options.tools ?? [],
+      register: () => ({ dispose: () => undefined }),
+      readable: (path: string) => !path.startsWith('Private/'),
+    },
     vault: {
       exists: (path: string) => Promise.resolve(vault.has(path)),
       readText: (path: string) => {

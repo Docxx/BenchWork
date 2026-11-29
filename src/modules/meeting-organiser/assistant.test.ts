@@ -6,6 +6,7 @@ import {
   ACTIONS_SCHEMA,
   actionsAction,
   describeMeeting,
+  meetingTools,
   parseActions,
   previousMeeting,
   prepareAction,
@@ -44,6 +45,7 @@ function setup(records: Entry[], pages: Record<string, string> = {}) {
   const files = new Map(Object.entries(pages));
   const read = (path: string) => files.get(path) ?? JSON.stringify(data.get(path) ?? null);
   const ctx = {
+    assistant: { readable: (path: string) => !path.startsWith('Private/') },
     app: {
       items: () =>
         Promise.resolve([
@@ -82,6 +84,20 @@ describe('meetings for Morgan', () => {
     expect(text).toContain('Sam 1: 2026-11-02 with Sam, Ray');
     expect(text).toContain('Notes:\nDrs-GFP looked weak.');
     expect(text).not.toContain('Agenda');
+  });
+});
+
+describe('meetings in private folders', () => {
+  it('are left out of the tools and never used as the last meeting', async () => {
+    const hiddenOld = { ...OLD, path: 'Private/Sam 1.meeting.yaml' };
+    const { ctx } = setup([hiddenOld, OTHER, NOW]);
+    const request = await prepareAction(ctx).ask({ path: NOW.path });
+    expect(request?.guidance).not.toContain('Repeat the stain');
+    expect(request?.guidance).toContain('since the last meeting on 2026-11-10');
+    const [list] = meetingTools(ctx);
+    const found = await list?.run({});
+    expect(found?.text).not.toContain('Sam 1');
+    expect(found?.text).toContain('Sam 2');
   });
 });
 

@@ -114,7 +114,7 @@ describe('assistant tools', () => {
     expect(last).not.toContain('read again');
   });
 
-  it('offers tools from other modules under safe names, with their sources labelled', async () => {
+  it('offers tools from other modules under safe names, with their sources labelled, holding back any that touch a private folder', async () => {
     const vault = fakeVault(
       {},
       {
@@ -125,12 +125,17 @@ describe('assistant tools', () => {
             description: 'Finds stocks',
             input: { query: { type: 'string' } },
             required: ['query'],
-            run: () =>
+            run: (input) =>
               Promise.resolve({
-                text: 'Myd88-KO is in Rack 2',
+                text:
+                  input['query'] === 'all'
+                    ? 'Myd88-KO is in Rack 2; the secret'
+                    : 'Myd88-KO is in Rack 2',
                 sources: [
                   { path: 'Fly room/Stocks/Myd88-KO.flystock.yaml', title: 'Myd88-KO' },
-                  { path: 'Admin/secret.md', title: 'Secret' },
+                  ...(input['query'] === 'all'
+                    ? [{ path: 'Admin/secret.md', title: 'Secret' }]
+                    : []),
                 ],
               }),
           },
@@ -146,7 +151,11 @@ describe('assistant tools', () => {
     expect(name).toMatch(/^[a-zA-Z0-9_-]{1,64}$/);
     const out = await tools.get(name)?.run({ query: 'Myd88' });
     expect(out).toContain('[S1] Myd88-KO (Fly room/Stocks/Myd88-KO.flystock.yaml)');
-    expect(out).not.toContain('Secret');
+    // A tool that let a private file through sends none of its answer.
+    const leaky = await tools.get(name)?.run({ query: 'all' });
+    expect(leaky).toContain('in a private folder, so none of it was sent');
+    expect(leaky).not.toContain('secret');
+    expect(leaky).not.toContain('Rack 2');
   });
 });
 

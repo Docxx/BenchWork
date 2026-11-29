@@ -135,13 +135,25 @@ export function createContributions(): Contributions {
   }));
 }
 
+/** Whether the answering module may see `path`; a check that fails counts as no. */
+export function handlerReads(handler: AssistantHandlerSpec, path: string): boolean {
+  try {
+    return handler.readable?.(path) ?? true;
+  } catch {
+    return false;
+  }
+}
+
 /** The assistant actions for a place and target that can run now: none while no module answers. */
 export function assistantActionsFor(
   state: Pick<ContributionsState, 'assistantActions' | 'assistantHandlers'>,
   where: string,
   target: AssistantTarget,
 ): ContributionsState['assistantActions'] {
-  if (state.assistantHandlers.length === 0) return [];
+  const handler = state.assistantHandlers[0];
+  if (!handler) return [];
+  // Nothing is offered on a file the assistant may not see.
+  if (!handlerReads(handler, target.path)) return [];
   return state.assistantActions.filter((a) => {
     if (a.where !== where) return false;
     try {
@@ -163,6 +175,9 @@ export async function runAssistantAction(
   const action = state.assistantActions.find((a) => a.id === id);
   if (!handler) throw new Error('Switch on the AI module to use this.');
   if (!action) throw new Error('That action is no longer available.');
+  if (!handlerReads(handler, target.path)) {
+    throw new Error(`${handler.name} cannot read files in private folders.`);
+  }
   const request = await action.ask(target);
   if (request === null) return;
   await handler.run({ ...request, label: action.label, edit: edit || action.typeFirst === true });

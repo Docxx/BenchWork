@@ -37,7 +37,7 @@ const CROSSES = [
   readCross('Fly room/Crosses/Old.flycross.yaml', { status: 'Done', setUp: '2026-01-01' }),
 ];
 
-function tools(): Map<string, AssistantToolSpec> {
+function tools(readable: (path: string) => boolean = () => true): Map<string, AssistantToolSpec> {
   const store = {
     snapshot: () => ({
       stocks: STOCKS,
@@ -47,7 +47,9 @@ function tools(): Map<string, AssistantToolSpec> {
       loaded: true,
     }),
   } as unknown as FlyStore;
-  return new Map(flyTools({} as ModuleContext, store).map((t) => [t.id, t]));
+  return new Map(
+    flyTools({ assistant: { readable } } as unknown as ModuleContext, store).map((t) => [t.id, t]),
+  );
 }
 
 async function run(id: string, input: Record<string, unknown>) {
@@ -135,4 +137,18 @@ describe("Fly room's options for the assistant", () => {
     expect(stocks?.shows?.({ path: 'Fly room/Transgenic lines/A.flyline.yaml' })).toBe(true);
     expect(stocks?.shows?.({ path: 'Fly room/Crosses/A.flycross.yaml' })).toBe(false);
   });
+});
+
+it('leaves out stocks and crosses the assistant may not read', async () => {
+  const hidden = tools((path) => !path.includes('Myd88') && !path.includes('Toll test'));
+  const stocks = await hidden.get('flyroom.findStock')?.run({ query: '' });
+  expect(stocks?.text).toContain('Drs-GFP');
+  expect(stocks?.text).not.toContain('Myd88');
+  const crosses = await hidden.get('flyroom.crosses')?.run({ query: '' });
+  expect(crosses?.text).toBe('No cross matches.');
+  // A stock it may not read is not looked up by name either.
+  const worked = await hidden
+    .get('flyroom.workOutCross')
+    ?.run({ mother: 'Myd88-KO', father: 'Drs-GFP' });
+  expect(worked?.sources?.map((s) => s.title)).toEqual(['Drs-GFP']);
 });

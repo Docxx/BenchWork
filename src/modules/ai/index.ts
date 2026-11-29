@@ -7,6 +7,7 @@ import { Conversation } from './conversation';
 import { draftAction, summariseAction } from './pageActions';
 import { SettingsPanel } from './SettingsPanel';
 import { SettingsStore } from './settings';
+import { readable } from './tools';
 import { Viva } from './viva';
 import { VivaView } from './VivaView';
 import { weekRequest } from './week';
@@ -28,14 +29,27 @@ export default defineModule({
       render: (page) => createElement(AskPanel, { ctx, conversation, page }),
     });
     // Options in other modules, such as "Make a lab note", ask through here.
-    ctx.assistant.handle({
-      id: 'ai.actions',
-      name: 'Morgan',
-      run: async (request) => {
-        conversation.start(request);
-        await ctx.views.showWidget('ai.ask');
-      },
+    // Morgan answers options only once its settings are read, so private
+    // folders are known before any option shows; options appear then.
+    let alive = true;
+    ctx.onDispose(() => {
+      alive = false;
     });
+    void store
+      .load()
+      .catch(() => null)
+      .then(() => {
+        if (!alive) return;
+        ctx.assistant.handle({
+          id: 'ai.actions',
+          name: 'Morgan',
+          readable: (path) => store.current !== null && readable(path, store.current),
+          run: async (request) => {
+            conversation.start(request);
+            await ctx.views.showWidget('ai.ask');
+          },
+        });
+      });
     // Options on every page, while Morgan is on.
     ctx.assistant.action(summariseAction(ctx));
     ctx.assistant.action(draftAction(ctx));

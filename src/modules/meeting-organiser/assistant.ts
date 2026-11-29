@@ -62,8 +62,9 @@ export function describeMeeting(meeting: Entry, full: boolean): string {
 
 /** Meetings, newest first. */
 async function meetings(ctx: ModuleContext): Promise<Entry[]> {
+  // None from private folders, so they never reach a tool's answer or a question.
   return (await loadEntries(ctx))
-    .filter((e) => e.type === 'meeting' || isMeeting(e.path))
+    .filter((e) => (e.type === 'meeting' || isMeeting(e.path)) && ctx.assistant.readable(e.path))
     .sort((a, b) => text(b.data['date']).localeCompare(text(a.data['date'])));
 }
 

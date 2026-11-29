@@ -41,7 +41,12 @@ function cardLinks(item: CanvasItem): string[] {
  * from the chosen card down, or from every card nothing points to. Suggested
  * cards and pictures are left out; a card reached twice is shown once.
  */
-export function mapTree(doc: CanvasDoc, from: string | null): string {
+export function mapTree(
+  doc: CanvasDoc,
+  from: string | null,
+  /** Whether a linked file may be named; links to others are left out. */
+  readable: (path: string) => boolean = () => true,
+): string {
   const cards = new Map(
     doc.items
       .filter((i) => i['suggested'] === undefined && i.kind !== 'image')
@@ -69,7 +74,7 @@ export function mapTree(doc: CanvasDoc, from: string | null): string {
     const card = cards.get(id);
     if (!card || seen.has(id)) return;
     seen.add(id);
-    const links = cardLinks(card);
+    const links = cardLinks(card).filter((l) => readable(l.replace(/ p\. \d+$/, '')));
     lines.push(
       `${'  '.repeat(depth)}- ${cardText(card)}${links.length > 0 ? ` (links: ${links.join('; ')})` : ''}`,
     );
@@ -187,7 +192,7 @@ export function outlineAction(ctx: ModuleContext): AssistantActionSpec {
           'Use "## " for headings and "### " for parts under them. No title heading: the page has its own. UK English, no em dashes.',
           '',
           'The map, one card a line, indented under the card it hangs from:',
-          mapTree(doc, root ? root.id : null),
+          mapTree(doc, root ? root.id : null, (path) => ctx.assistant.readable(path)),
         ].join('\n'),
         answer: {
           describe: 'the outline',

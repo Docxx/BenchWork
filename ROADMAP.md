@@ -120,6 +120,7 @@ architecture is in [SPEC.md](SPEC.md) and feature guides are in `docs/`.
 - [x] Biology step four: Genes widget beside pages, with Add to page
 - [x] Biology step five: spaced repetition in Study Arcade, Cards due today, Make flashcards with Morgan
 - [x] Biology step six: viva simulator with a feedback page
+- [x] Security check: private folders kept out of every option and module tool
 - [ ] Meaning search, only if keyword search proves not enough
 - [ ] Checked on the PC and the tablet
 

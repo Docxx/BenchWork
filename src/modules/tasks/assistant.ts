@@ -47,6 +47,8 @@ export function findTasks(
 
 export function taskTools(
   store: TaskStore,
+  /** Whether the assistant may see a page; tasks on others are left out. */
+  readable: (path: string) => boolean,
   now: () => Date = () => new Date(),
 ): AssistantToolSpec[] {
   return [
@@ -74,12 +76,15 @@ export function taskTools(
           Math.min(typeof limitRaw === 'number' ? Math.floor(limitRaw) : 25, 60),
         );
         const today = dayOf(now());
-        const all = findTasks(store.all(), {
-          query: typeof input['query'] === 'string' ? input['query'] : '',
-          person: typeof input['person'] === 'string' ? input['person'] : '',
-          state,
-          today,
-        });
+        const all = findTasks(
+          store.all().filter((t) => readable(t.path)),
+          {
+            query: typeof input['query'] === 'string' ? input['query'] : '',
+            person: typeof input['person'] === 'string' ? input['person'] : '',
+            state,
+            today,
+          },
+        );
         if (all.length === 0) return { text: 'No task matches.' };
         const shown = all.slice(0, limit);
         const pages = [...new Set(shown.map((t) => t.path))];

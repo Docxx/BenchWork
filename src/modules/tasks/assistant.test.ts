@@ -15,7 +15,11 @@ const store = {
   all: () => readTasks('Daily/2026-11-16.md', PAGE),
 } as unknown as TaskStore;
 
-const [tool] = taskTools(store, () => new Date(2026, 10, 16, 9));
+const [tool] = taskTools(
+  store,
+  () => true,
+  () => new Date(2026, 10, 16, 9),
+);
 
 describe('tasks for Morgan', () => {
   it('lists open tasks, saying which are overdue and for whom', async () => {
@@ -39,4 +43,23 @@ describe('tasks for Morgan', () => {
     expect((await tool?.run({ query: 'methods' }))?.text).toContain('Write methods');
     expect((await tool?.run({ query: 'nothing like it' }))?.text).toBe('No task matches.');
   });
+});
+
+it('leaves out tasks on pages the assistant may not read', async () => {
+  const mixed = {
+    load: () => Promise.resolve(),
+    all: () => [
+      ...readTasks('Daily/2026-11-16.md', '- [ ] Order balancers'),
+      ...readTasks('Private/Health.md', '- [ ] Book the appointment'),
+    ],
+  } as unknown as TaskStore;
+  const [only] = taskTools(
+    mixed,
+    (path) => !path.startsWith('Private/'),
+    () => new Date(2026, 10, 16, 9),
+  );
+  const found = await only?.run({ state: 'all' });
+  expect(found?.text).toContain('Order balancers');
+  expect(found?.text).not.toContain('appointment');
+  expect(found?.sources?.map((s) => s.path)).toEqual(['Daily/2026-11-16.md']);
 });

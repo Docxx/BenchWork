@@ -82,6 +82,10 @@ export async function paperRequest(
   pdf: string,
   map: string,
 ): Promise<AssistantRequest> {
+  // The map's cards go in the question, so neither file may be private.
+  if (!ctx.assistant.readable(map) || !ctx.assistant.readable(pdf)) {
+    throw new Error('Morgan cannot read files in private folders.');
+  }
   const doc = parseCanvas(await ctx.vault.readText(map));
   const figures = await knownFigures(ctx, pdf);
   const title = paperTitle(pdf);
@@ -132,7 +136,10 @@ export function addPaperAction(ctx: ModuleContext): AssistantActionSpec {
     where: 'canvas',
     shows: (target) => isCanvas(target.path),
     async ask(target) {
-      const pdfs = await findFiles(ctx, (name) => name.toLowerCase().endsWith('.pdf'));
+      // Only papers the assistant may read are offered.
+      const pdfs = (await findFiles(ctx, (name) => name.toLowerCase().endsWith('.pdf'))).filter(
+        (f) => ctx.assistant.readable(f.path),
+      );
       if (pdfs.length === 0) throw new Error('There are no PDFs in this vault yet.');
       const pdf = await ctx.app.choose({
         title: 'Add a paper to this map',
@@ -152,7 +159,7 @@ export function addToMapAction(ctx: ModuleContext): AssistantActionSpec {
     where: 'pdf',
     shows: (target) => target.path.toLowerCase().endsWith('.pdf'),
     async ask(target) {
-      const maps = await findFiles(ctx, isCanvas);
+      const maps = (await findFiles(ctx, isCanvas)).filter((f) => ctx.assistant.readable(f.path));
       if (maps.length === 0) throw new Error('Make a canvas first, from a notebook menu.');
       const map = await ctx.app.choose({
         title: `Add ${paperTitle(target.path)} to a mind map`,

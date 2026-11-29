@@ -32,7 +32,10 @@ function setup(note: string | null) {
       collections: [{ key: 'C1', name: 'Immunity', parent: null }],
     }),
   } as unknown as LibraryState;
-  const ctx = { app: { resolveLink: () => Promise.resolve(note) } } as unknown as ModuleContext;
+  const ctx = {
+    app: { resolveLink: () => Promise.resolve(note) },
+    assistant: { readable: () => true },
+  } as unknown as ModuleContext;
   return new Map(referenceTools(ctx, library).map((t) => [t.id, t]));
 }
 
@@ -78,6 +81,7 @@ describe('claims and comparing papers', () => {
       'paper-references.json': { 'Papers/Toll.pdf': 'Smith (2019)' },
     };
     const ctx = {
+      assistant: { readable: () => true },
       storage: { read: (name: string) => Promise.resolve(storage[name] ?? null) },
       vault: {
         hashFile: () => Promise.resolve('abc123'),

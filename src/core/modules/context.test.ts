@@ -339,6 +339,39 @@ describe('module context for the assistant', () => {
     expect(run).toHaveBeenCalledWith({ question: 'Draft ', label: 'Draft…', edit: true });
   });
 
+  it('offers nothing on a file the assistant may not read, and refuses to run on it', async () => {
+    const platform = new MemoryAdapter({ folders: { 'C:/Vault': { '.benchwork': null } } });
+    const deps = {
+      platform,
+      device: 'desktop' as const,
+      contributions: createContributions(),
+      logger: quietLogger,
+    };
+    const asker = createModuleContext(manifest('notes'), deps);
+    const answerer = createModuleContext(manifest('ai'), deps);
+    const run = vi.fn(() => Promise.resolve());
+    const ask = vi.fn(() => ({ question: 'Summarise' }));
+    asker.ctx.assistant.action({ id: 'notes.sum', label: 'Summarise', where: 'page', ask });
+    // With no assistant on, everything counts as readable, as nothing is sent.
+    expect(asker.ctx.assistant.readable('Private/A.md')).toBe(true);
+    answerer.ctx.assistant.handle({
+      id: 'ai.actions',
+      name: 'Morgan',
+      run,
+      readable: (path) => !path.startsWith('Private/'),
+    });
+    expect(asker.ctx.assistant.readable('Private/A.md')).toBe(false);
+    expect(asker.ctx.assistant.readable('Lab/A.md')).toBe(true);
+    expect(asker.ctx.assistant.actions('page', { path: 'Private/A.md' })).toEqual([]);
+    expect(asker.ctx.assistant.actions('page', { path: 'Lab/A.md' })).toHaveLength(1);
+    await expect(asker.ctx.assistant.run('notes.sum', { path: 'Private/A.md' })).rejects.toThrow(
+      'Morgan cannot read files in private folders.',
+    );
+    // Refused before the question is even built.
+    expect(ask).not.toHaveBeenCalled();
+    expect(run).not.toHaveBeenCalled();
+  });
+
   it("brings only the module's own registered widgets into view", async () => {
     const { ctx } = await setup();
     ctx.views.registerWidget({ id: 'hello.panel', title: 'Hello', render: () => null });

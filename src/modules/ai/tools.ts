@@ -215,7 +215,11 @@ function moduleTool(
     describe: () => spec.title,
     async run(input) {
       const result = await spec.run(input);
-      const sources = (result.sources ?? []).filter((s) => readable(s.path, settings));
+      // A tool should leave private files out itself; if any slipped through, send none of it.
+      if ((result.sources ?? []).some((s) => !readable(s.path, settings))) {
+        return 'Part of what this tool found is in a private folder, so none of it was sent. Ask about something else, or more narrowly.';
+      }
+      const sources = result.sources ?? [];
       const labels = sources.map((s) => {
         const source = book.add(s);
         return `[${source.id}] ${source.title} (${source.path})`;

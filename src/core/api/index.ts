@@ -1029,6 +1029,12 @@ export interface AssistantHandlerSpec {
   /** The assistant's name, for menus of several actions: "Morgan". */
   name: string;
   run(request: AssistantRun): Promise<void>;
+  /**
+   * Whether the assistant may see this vault file. Files it may not, such as
+   * those in private folders, have no options shown and are left out of
+   * every tool's answer. Everything is readable if left out.
+   */
+  readable?(path: string): boolean;
 }
 
 export interface ModuleAssistant {
@@ -1045,6 +1051,12 @@ export interface ModuleAssistant {
   handle(spec: AssistantHandlerSpec): Disposable;
   /** The answering assistant's name, or null while none is on. */
   name(): string | null;
+  /**
+   * Whether the answering assistant may see this vault file. Tools must
+   * leave out anything from files it may not, such as private folders, and
+   * list every file they draw on in their sources.
+   */
+  readable(path: string): boolean;
   /** Called when actions or the answering module come or go. */
   subscribe(listener: () => void): Disposable;
 }

@@ -75,7 +75,7 @@ function setup(chosenTools: AssistantToolSpec[] = []) {
         return Promise.resolve();
       },
     },
-    assistant: { tools: () => chosenTools },
+    assistant: { tools: () => chosenTools, readable: () => true },
     app: {
       createPage: (folder: string, title: string, _t: unknown, content?: { body?: string }) => {
         created.push({ folder, title, body: content?.body });
@@ -96,6 +96,13 @@ describe('a map for the outline', () => {
         '  - Myd88 knockdown (links: Lab/Myd88 knockdown.md)',
       ].join('\n'),
     );
+  });
+
+  it('leaves out links to files the assistant may not read', () => {
+    const tree = mapTree(MAP, null, (path) => !path.startsWith('Lab/'));
+    expect(tree).toContain('  - Myd88 knockdown');
+    expect(tree).not.toContain('Lab/Myd88 knockdown.md');
+    expect(tree).toContain('(links: Papers/Drs.pdf p. 3)');
   });
 
   it('starts from the chosen card when there is one', () => {
