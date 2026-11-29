@@ -10,6 +10,7 @@ import {
   withoutStrokes,
   type Box,
 } from './lasso';
+import { LAB_NOTE_ACTION, labNoteAction } from './labNote';
 import { PdfReader } from './PdfReader';
 import { makeReader } from './recognise';
 import { snapShape } from './shapes';
@@ -97,11 +98,15 @@ function putAway(area: InkToolArea, state: LassoState): void {
 /** Reads strokes as text, where the device can; null where it cannot. */
 type Reader = ((strokes: readonly InkStroke[]) => Promise<string>) | null;
 
+/** Sends chosen strokes to the assistant as a lab note, where one is on; null where not. */
+type LabNote = ((ids: string[], edit: boolean) => void) | null;
+
 function showActions(
   area: InkToolArea,
   state: LassoState,
   read: Reader,
   notify: (message: string) => void,
+  labNote: LabNote,
 ): void {
   state.actions?.remove();
   const box = boxOf(area.strokes(), state.chosen);
@@ -169,6 +174,18 @@ function showActions(
       );
     });
   }
+  if (labNote !== null) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'lasso-text lasso-assistant';
+    b.textContent = 'Make a lab note';
+    b.title = 'Make a lab note (hold Shift to change the question first)';
+    b.addEventListener('click', (e) => {
+      e.preventDefault();
+      labNote([...state.chosen], e.shiftKey);
+    });
+    bar.append(b);
+  }
   button('Delete', () => {
     area.setStrokes(withoutStrokes(area.strokes(), state.chosen));
     putAway(area, state);
@@ -194,6 +211,22 @@ export default defineModule({
       penTools: true,
       render: ({ path }) => createElement(PdfReader, { ctx, path }),
     });
+
+    // "Make a lab note", shown on drawings while an assistant is on.
+    ctx.assistant.action(labNoteAction(ctx));
+    const labNote = (area: InkToolArea): LabNote => {
+      const file = area.file;
+      if (file === undefined) return null;
+      const target = { path: file };
+      if (!ctx.assistant.actions('ink', target).some((a) => a.id === LAB_NOTE_ACTION)) return null;
+      return (ids, edit) => {
+        ctx.assistant
+          .run(LAB_NOTE_ACTION, { path: file, data: { strokes: ids } }, { edit })
+          .catch((err: unknown) => {
+            ctx.app.notify(err instanceof Error ? err.message : String(err));
+          });
+      };
+    };
 
     ctx.ink.registerStrokeFilter({
       id: 'handwriting.shapes',
@@ -263,9 +296,15 @@ export default defineModule({
         }
         state.phase = 'chosen';
         drawBox(area, boxOf(area.strokes(), state.chosen));
-        showActions(area, state, read, (m) => {
-          ctx.app.notify(m);
-        });
+        showActions(
+          area,
+          state,
+          read,
+          (m) => {
+            ctx.app.notify(m);
+          },
+          labNote(area),
+        );
       },
       end(area) {
         const state = lassos.get(area);

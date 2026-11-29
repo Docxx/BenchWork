@@ -147,3 +147,99 @@ test('asks the vault a question and opens the note the answer came from', async 
   await expect.poll(saved).toContain('What did I pick as the Toll readout?');
   expect(await saved()).toMatch(/\[\[(Lab\/)?Toll readout\|S1\]\]/);
 });
+
+test('turns handwriting into a lab note on that day’s page', async ({ page }) => {
+  const sent: { body: { messages: { content: unknown }[]; tools?: { name: string }[] } }[] = [];
+  const note = {
+    plan: '',
+    bench_notes: 'Flipped [[Drs-GFP]] into fresh food.',
+    experiments: '- 2 h heat shock at 37 °C',
+    tomorrow: '- [ ] Score larvae',
+    unclear: ['37 °C?'],
+  };
+  await page.route('https://api.anthropic.com/**', async (route: Route) => {
+    const request = route.request();
+    if (request.method() === 'OPTIONS') {
+      await route.fulfill({ status: 204, headers: CORS });
+      return;
+    }
+    sent.push({ body: request.postDataJSON() as (typeof sent)[number]['body'] });
+    await route.fulfill({
+      status: 200,
+      headers: { ...CORS, 'content-type': 'text/event-stream' },
+      body: sse([
+        { text: 'Check the temperature.' },
+        { tool: 'give_answer', id: 'toolu_1', input: note },
+      ]),
+    });
+  });
+
+  await page.goto('/');
+  await page.evaluate(async () => {
+    const memory = window.__benchworkMemory;
+    if (!memory) throw new Error('Use the memory platform');
+    memory.addFolder('C:/Vault', {
+      '.benchwork/config.json':
+        '{"version":1,"modules":{"ai":{"enabled":true},"handwriting":{"enabled":true}}}',
+      'templates/Daily.md':
+        '# {{date:dddd D MMMM YYYY}}\n\n## Plan\n\n## Bench notes\n\n## Experiments\n\n## Tomorrow\n',
+      'Lab/Bench.md': '# Bench\n\nNotes from the bench.\n',
+    });
+    await memory.secureWrite('ai.api-key', JSON.stringify('sk-ant-e2e'));
+    memory.queuePick('C:/Vault');
+  });
+  await page.getByRole('button', { name: 'Open vault', exact: true }).click();
+  const tree = page.getByRole('tree', { name: 'Notebooks' });
+  await tree.getByRole('treeitem', { name: 'Lab' }).click();
+  await tree.getByRole('treeitem', { name: 'Bench' }).click();
+  await page.locator('.page-editor p').first().click();
+  await page.getByRole('tab', { name: 'Insert' }).click();
+  await page
+    .getByRole('toolbar', { name: 'Insert' })
+    .getByRole('button', { name: 'Drawing' })
+    .click();
+  const drawing = page.locator('.ink-embed .ink-area');
+  const box = await drawing.boundingBox();
+  if (!box) throw new Error('No drawing');
+  await page.mouse.move(box.x + 40, box.y + 60);
+  await page.mouse.down();
+  for (let i = 1; i <= 8; i += 1) await page.mouse.move(box.x + 40 + i * 12, box.y + 60 + i * 2);
+  await page.mouse.up();
+  // The stroke is saved before the drawing is read.
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        Object.entries(window.__benchworkMemory?.snapshot() ?? {}).some(
+          ([p, text]) => p.endsWith('.ink.json') && (text ?? '').includes('"points"'),
+        ),
+      ),
+    )
+    .toBe(true);
+
+  await page.locator('.ink-embed').hover();
+  await page.getByRole('button', { name: 'Make a lab note' }).click();
+
+  const panel = page.getByRole('region', { name: 'Morgan' });
+  const suggestion = panel.getByRole('region', { name: 'Suggestion' });
+  await expect(suggestion).toContainText('Flipped');
+  await expect(suggestion).toContainText('37 °C?');
+  // A picture of the writing went with the question, and the answer came back through the tool.
+  const first = sent[0]?.body;
+  expect(JSON.stringify(first?.messages[0]?.content)).toContain('"type":"image"');
+  expect(first?.tools?.some((t) => t.name === 'give_answer')).toBe(true);
+
+  await suggestion.getByRole('button', { name: 'Add to lab note' }).click();
+  await expect(suggestion.getByText(/Done: Add to lab note/)).toBeVisible();
+  const daily = await page.evaluate(() => {
+    const files = window.__benchworkMemory?.snapshot() ?? {};
+    const d = new Date();
+    const day = `${String(d.getFullYear())}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    return files[`Daily/${day.slice(0, 7)}/${day}.md`] ?? '';
+  });
+  expect(daily).toMatch(
+    /## Bench notes\n\nFlipped \[\[Drs-GFP\]\] into fresh food\.\n\nWritten by hand in \[\[[^\]]*Bench\]\]\.\n\n## Experiments\n\n- 2 h heat shock/,
+  );
+  expect(daily).toContain('## Tomorrow\n\n- [ ] Score larvae');
+  // The drawing itself is unchanged.
+  await expect(drawing).toBeVisible();
+});

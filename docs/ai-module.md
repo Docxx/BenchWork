@@ -250,8 +250,19 @@ What stays safe:
 
 Cost: one page of handwriting is about 1,500 image tokens plus the answer, a few cents on Opus.
 
-Needs from the core: Morgan actions (above), the handwriting module drawing strokes to an
-image, and `ctx.assistant` able to attach an image to a question.
+Built in phase two step two:
+
+- The Handwriting module offers the action. It shows on every drawing in a page, beside the
+  delete button on hover (always on the tablet), and on the lasso's toolbar for chosen strokes.
+- Core draws the strokes with `ctx.ink.picture`, the same way they show on a light page, so
+  light ink from a dark page still shows. `ctx.ink.read` gives a drawing's strokes and text.
+- The note's day is a daily page's own day, else the day in the drawing's file name (new
+  drawings are named with it), else the file's time. File times come last, as syncing changes
+  them.
+- The suggestion shows in Morgan's panel, with words to check listed under it. "Add to lab
+  note" adds each section under its heading on that day's page (`ctx.app.dayPage` and
+  `appendToPage` with `under`), with a link back to the page the drawing is in.
+- Highlighter strokes are left out of the picture: they mark, they are not writing.
 
 #### Paper to mind map
 
