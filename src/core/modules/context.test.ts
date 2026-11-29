@@ -316,6 +316,29 @@ describe('module context for the assistant', () => {
     expect(changed).toHaveBeenCalledTimes(3);
   });
 
+  it('always lets the person finish the question of a type-first option', async () => {
+    const platform = new MemoryAdapter({ folders: { 'C:/Vault': { '.benchwork': null } } });
+    const deps = {
+      platform,
+      device: 'desktop' as const,
+      contributions: createContributions(),
+      logger: quietLogger,
+    };
+    const asker = createModuleContext(manifest('notes'), deps);
+    const answerer = createModuleContext(manifest('ai'), deps);
+    const run = vi.fn(() => Promise.resolve());
+    answerer.ctx.assistant.handle({ id: 'ai.actions', name: 'Morgan', run });
+    asker.ctx.assistant.action({
+      id: 'notes.draft',
+      label: 'Draft…',
+      where: 'page',
+      typeFirst: true,
+      ask: () => ({ question: 'Draft ' }),
+    });
+    await asker.ctx.assistant.run('notes.draft', { path: 'A.md' });
+    expect(run).toHaveBeenCalledWith({ question: 'Draft ', label: 'Draft…', edit: true });
+  });
+
   it("brings only the module's own registered widgets into view", async () => {
     const { ctx } = await setup();
     ctx.views.registerWidget({ id: 'hello.panel', title: 'Hello', render: () => null });

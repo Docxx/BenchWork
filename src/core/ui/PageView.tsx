@@ -11,7 +11,9 @@ import {
 import { useState } from 'react';
 import { dayOfPath } from '../pages/daily';
 import type { OpenPage, SaveState } from '../state/pageSlice';
-import { useApp } from './AppStoreContext';
+import { assistantActionsFor, runAssistantAction } from '../modules/contributions';
+import { useApp, useAppStore } from './AppStoreContext';
+import { AssistantOptions } from './AssistantActions';
 import { Backlinks } from './Backlinks';
 import { FileView } from './FileView';
 import { HistoryPanel } from './HistoryPanel';
@@ -162,6 +164,7 @@ function PageTopBar({
         <History size={16} strokeWidth={1.75} aria-hidden />
         History
       </button>
+      <PageAssistantOptions path={page.path} />
       <PageViewButtons path={page.path} />
       <PinButton path={page.path} />
       <LayoutSwitch />
@@ -182,6 +185,30 @@ export function HomeButton() {
     >
       <House size={16} strokeWidth={1.75} aria-hidden />
     </button>
+  );
+}
+
+/** The assistant's options for the open page, such as Summarise this page; none while it is off. */
+function PageAssistantOptions({ path }: { path: string }) {
+  const actions = useApp((s) => s.assistantActions);
+  const handlers = useApp((s) => s.assistantHandlers);
+  const store = useAppStore();
+  const target = { path };
+  return (
+    <AssistantOptions
+      actions={assistantActionsFor(
+        { assistantActions: actions, assistantHandlers: handlers },
+        'page',
+        target,
+      )}
+      name={handlers[0]?.name ?? null}
+      className="page-assistant"
+      onRun={(id, edit) => {
+        runAssistantAction(store.getState(), id, target, edit).catch((err: unknown) => {
+          store.setState({ sidebarNotice: err instanceof Error ? err.message : String(err) });
+        });
+      }}
+    />
   );
 }
 

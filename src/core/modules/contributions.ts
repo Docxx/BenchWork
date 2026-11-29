@@ -165,7 +165,7 @@ export async function runAssistantAction(
   if (!action) throw new Error('That action is no longer available.');
   const request = await action.ask(target);
   if (request === null) return;
-  await handler.run({ ...request, label: action.label, edit });
+  await handler.run({ ...request, label: action.label, edit: edit || action.typeFirst === true });
 }
 
 /** The handler for a file, by its ending; the longest matching ending wins. */

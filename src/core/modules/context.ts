@@ -658,6 +658,7 @@ export function createModuleContext(
         });
       },
       appendToPage: (path, markdown, options) => app().appendToPage(path, markdown, options),
+      changePage: (path, change) => app().changePage(path, change),
       openView: (viewId, param) => app().openView(viewId, param),
       pageProperties: (path) => app().pageProperties(path),
       setPageProperties: (path, changes) => app().setPageProperties(path, changes),

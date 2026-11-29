@@ -18,6 +18,18 @@ function item(ref: PageRef): VaultItem {
 export function createModuleBridge(store: AppStore, platform: PlatformAdapter): AppBridge {
   const state = () => store.getState();
 
+  /** Changes a page's text, saving it first if it is open, so nothing typed is lost. */
+  async function changePage(path: string, change: (text: string) => string): Promise<void> {
+    if (state().page?.path === path) {
+      await state().savePageNow();
+      if (state().saveState !== 'saved' || state().pageConflict)
+        throw new Error('Save the current page before adding to it.');
+    }
+    const text = await platform.readText(path);
+    const next = change(text);
+    if (next !== text) await platform.writeTextAtomic(path, next);
+  }
+
   /** The index's pages once it has caught up with recent changes. */
   async function pages(): Promise<PageRef[]> {
     if (state().status.kind !== 'open') return [];
@@ -109,20 +121,14 @@ export function createModuleBridge(store: AppStore, platform: PlatformAdapter): 
       await source.move(key, start, end);
     },
     appendToPage: async (path, markdown, options) => {
-      if (state().page?.path === path) {
-        await state().savePageNow();
-        if (state().saveState !== 'saved' || state().pageConflict)
-          throw new Error('Save the current page before adding linked content.');
-      }
-      const text = await platform.readText(path);
-      if (options?.under !== undefined) {
-        await platform.writeTextAtomic(path, addUnderHeading(text, options.under, markdown));
-        return;
-      }
-      const line = markdown.endsWith('\n') ? markdown : `${markdown}\n`;
-      const gap = text === '' || text.endsWith('\n') ? '' : '\n';
-      await platform.writeTextAtomic(path, `${text}${gap}${line}`);
+      await changePage(path, (text) => {
+        if (options?.under !== undefined) return addUnderHeading(text, options.under, markdown);
+        const line = markdown.endsWith('\n') ? markdown : `${markdown}\n`;
+        const gap = text === '' || text.endsWith('\n') ? '' : '\n';
+        return `${text}${gap}${line}`;
+      });
     },
+    changePage: (path, change) => changePage(path, change),
     insertText: (text, citation) => {
       const editor = state().pageEditor?.editor;
       if (!editor || editor.isDestroyed || !editor.isEditable) return false;

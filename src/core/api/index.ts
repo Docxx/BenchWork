@@ -458,6 +458,11 @@ export interface ModuleApp {
    * shows the addition straight away.
    */
   appendToPage(path: string, markdown: string, options?: { under?: string }): Promise<void>;
+  /**
+   * Changes a page's text: `change` gets it as saved and gives it back
+   * changed. An open page is saved first, and shows the change straight away.
+   */
+  changePage(path: string, change: (text: string) => string): Promise<void>;
   /** The daily page for `day` (`YYYY-MM-DD`), made if there is none yet; null if no vault is open. */
   dayPage(day: string): Promise<string | null>;
   /** Opens a module's full-page view, with an optional parameter such as a page path. */
@@ -922,6 +927,11 @@ export interface AssistantRequest {
    * as 'Add "Drs reporter" to the map "Immunity"'.
    */
   brief?: string;
+  /**
+   * How to go about it, sent after the question but never shown in the
+   * box, so a question the person finishes stays short.
+   */
+  guidance?: string;
   attach?: AssistantAttachment[];
   /**
    * For an answer the module shows itself, such as cards for a mind map:
@@ -986,6 +996,11 @@ export interface AssistantActionSpec {
   where: string;
   /** Hidden for targets it does not suit. Shown for every target if left out. */
   shows?(target: AssistantTarget): boolean;
+  /**
+   * The question always waits in the box for the person to finish first,
+   * as for "Draft from my notes…", where they say what to draft.
+   */
+  typeFirst?: boolean;
   /**
    * The question to ask, built when the action is chosen; null when the
    * person cancels on the way, such as when choosing a paper.

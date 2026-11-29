@@ -1,47 +1,29 @@
 import { ChevronDown, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type { AssistantTarget, ModuleContext } from '../api';
+import type { AssistantActionSpec, AssistantTarget, ModuleContext } from '../api';
 import { Menu } from './Menu';
 
 /**
- * The assistant's options for one place, such as a drawing or a reference:
- * nothing while no module answers questions, one button for one option, and
- * the first as a button with the rest in a small menu beside it. Holding
- * Shift while choosing lets the person change the question before it goes.
+ * The assistant's options for one place: nothing while there are none, one
+ * button for one option, and the first as a button with the rest in a
+ * small menu beside it. Holding Shift while choosing lets the person change
+ * the question before it goes.
  */
-export function AssistantActions({
-  ctx,
-  where,
-  target,
+export function AssistantOptions({
+  actions,
+  name,
+  onRun,
   className,
 }: {
-  ctx: ModuleContext;
-  where: string;
-  target: AssistantTarget;
-  className?: string;
+  actions: readonly Pick<AssistantActionSpec, 'id' | 'label'>[];
+  /** The assistant's name, or null while none is on. */
+  name: string | null;
+  onRun: (id: string, edit: boolean) => void;
+  className?: string | undefined;
 }) {
-  // Redraws when actions, or the module that answers them, come or go.
-  const [, setVersion] = useState(0);
-  useEffect(() => {
-    const handle = ctx.assistant.subscribe(() => {
-      setVersion((v) => v + 1);
-    });
-    return () => {
-      handle.dispose();
-    };
-  }, [ctx]);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
-  const actions = ctx.assistant.actions(where, target);
-  const name = ctx.assistant.name();
   const [first, ...rest] = actions;
   if (!first || name === null) return null;
-
-  const run = (id: string, edit: boolean) => {
-    ctx.assistant.run(id, target, { edit }).catch((err: unknown) => {
-      ctx.app.notify(err instanceof Error ? err.message : String(err));
-    });
-  };
-
   return (
     <span className={`assistant-actions ${className ?? ''}`.trim()}>
       <button
@@ -49,7 +31,7 @@ export function AssistantActions({
         className="assistant-action"
         title={`${first.label} (hold Shift to change the question first)`}
         onClick={(e) => {
-          run(first.id, e.shiftKey);
+          onRun(first.id, e.shiftKey);
         }}
       >
         <Sparkles size={14} strokeWidth={1.75} aria-hidden />
@@ -78,7 +60,7 @@ export function AssistantActions({
             label: a.label,
             group: name,
             onSelect: () => {
-              run(a.id, false);
+              onRun(a.id, false);
             },
           }))}
           onClose={() => {
@@ -87,5 +69,41 @@ export function AssistantActions({
         />
       )}
     </span>
+  );
+}
+
+/** The assistant's options for a place a module draws, such as a drawing or a reference. */
+export function AssistantActions({
+  ctx,
+  where,
+  target,
+  className,
+}: {
+  ctx: ModuleContext;
+  where: string;
+  target: AssistantTarget;
+  className?: string;
+}) {
+  // Redraws when actions, or the module that answers them, come or go.
+  const [, setVersion] = useState(0);
+  useEffect(() => {
+    const handle = ctx.assistant.subscribe(() => {
+      setVersion((v) => v + 1);
+    });
+    return () => {
+      handle.dispose();
+    };
+  }, [ctx]);
+  return (
+    <AssistantOptions
+      actions={ctx.assistant.actions(where, target)}
+      name={ctx.assistant.name()}
+      className={className}
+      onRun={(id, edit) => {
+        ctx.assistant.run(id, target, { edit }).catch((err: unknown) => {
+          ctx.app.notify(err instanceof Error ? err.message : String(err));
+        });
+      }}
+    />
   );
 }
