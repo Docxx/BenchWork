@@ -1,7 +1,46 @@
 import type { ModuleContext } from '@core/api';
 import { newBank, parseBank, score, type Bank, type Result } from './model';
+import {
+  dayOf,
+  emptyReviews,
+  parseReviews,
+  reviewsPath,
+  schedule,
+  writeReviews,
+  type Grade,
+  type Reviews,
+} from './reviews';
+
+/** A set's reviews from beside it; empty when there are none yet. */
+export async function readReviews(ctx: ModuleContext, setPath: string): Promise<Reviews> {
+  const path = reviewsPath(setPath);
+  if (!(await ctx.vault.exists(path))) return emptyReviews();
+  return parseReviews(await ctx.vault.readText(path).catch(() => null));
+}
+
 export class StudySession {
-  state = { bank: newBank(), path: '', files: [] as string[], dirty: false, error: '' };
+  state = {
+    bank: newBank(),
+    path: '',
+    files: [] as string[],
+    dirty: false,
+    error: '',
+    reviews: emptyReviews(),
+    /** Goes up each time a review is asked for from outside the view. */
+    reviewAsked: 0,
+  };
+  /** A review to start when the view next shows, such as from Cards due today. */
+  private reviewNext: string | null = null;
+  /** Asks the view to open a set's review when it next shows. */
+  reviewWhenShown(path: string) {
+    this.reviewNext = path;
+    this.set({ reviewAsked: this.state.reviewAsked + 1 });
+  }
+  takeReviewNext(): string | null {
+    const path = this.reviewNext;
+    this.reviewNext = null;
+    return path;
+  }
   private pending = new Set<Promise<void>>();
   private closing = false;
   perform(task: () => Promise<void>): Promise<void> {
@@ -81,12 +120,26 @@ export class StudySession {
     await this.saveRound();
     const r = await this.ctx.vault.readRecord(path);
     if (r.error) throw new Error(r.error);
-    this.set({ path, bank: parseBank(r.data), dirty: false, error: '' });
+    const reviews = await readReviews(this.ctx, path);
+    this.set({ path, bank: parseBank(r.data), dirty: false, error: '', reviews });
+  }
+  /** Records how well a card was known, and when it is next due. */
+  async grade(id: string, grade: Grade, today: string = dayOf(new Date())) {
+    if (!this.state.path) await this.save();
+    const reviews: Reviews = {
+      version: 1,
+      cards: {
+        ...this.state.reviews.cards,
+        [id]: schedule(this.state.reviews.cards[id], grade, today),
+      },
+    };
+    this.set({ reviews });
+    await this.ctx.vault.writeText(reviewsPath(this.state.path), writeReviews(reviews));
   }
   async create() {
     if (this.state.dirty) await this.save();
     await this.saveRound();
-    this.set({ path: '', bank: newBank(), dirty: true, error: '' });
+    this.set({ path: '', bank: newBank(), dirty: true, error: '', reviews: emptyReviews() });
     await this.save();
   }
   async saveRound() {

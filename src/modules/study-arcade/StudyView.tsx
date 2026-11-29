@@ -1,8 +1,16 @@
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
 import type { ModuleContext } from '@core/api';
 import { newQuestion, readyQuestions, score, type Question } from './model';
+import { dayOf, dueCards, GRADES, type Grade } from './reviews';
 import type { StudySession } from './session';
 import './study.css';
+
+/** "Reviewed 3 cards. Nothing more is due today." */
+function reviewSummary(total: number, complete: boolean, left: number): string {
+  return `Reviewed ${String(total)} card${total === 1 ? '' : 's'}${complete ? '' : ', stopped early'}. ${
+    left === 0 ? 'Nothing more is due today.' : `${String(left)} still due today.`
+  }`;
+}
 
 const timeLabel = (n: number) =>
   `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(Math.floor(n % 60)).padStart(2, '0')}`;
@@ -22,6 +30,11 @@ export function StudyView({ ctx, session }: { ctx: ModuleContext; session: Study
   const [missed, setMissed] = useState<string[]>([]);
   const started = useRef(0);
   const [summary, setSummary] = useState('');
+  // A review sets each card's next day; practice only scores the round.
+  const [reviewing, setReviewing] = useState(false);
+  const againOnce = useRef(new Set<string>());
+  const today = dayOf(new Date());
+  const due = dueCards(bank, state.reviews, today);
   const question = playing ? queue[index] : bank.questions[index];
   async function run(task: () => Promise<void>) {
     setBusy(true);
@@ -46,7 +59,13 @@ export function StudyView({ ctx, session }: { ctx: ModuleContext; session: Study
     const result = score(session.round.results);
     setMissed(session.round.results.filter((r) => !r.correct).map((r) => r.question));
     setSummary(
-      `${String(result.correct)} / ${String(result.total)} correct · ${String(result.points)} points${complete ? '' : ' · stopped early'}`,
+      reviewing
+        ? reviewSummary(
+            result.total,
+            complete,
+            dueCards(session.state.bank, session.state.reviews, dayOf(new Date())).length,
+          )
+        : `${String(result.correct)} / ${String(result.total)} correct · ${String(result.points)} points${complete ? '' : ' · stopped early'}`,
     );
     setPlaying(false);
     setIndex(0);
@@ -87,6 +106,7 @@ export function StudyView({ ctx, session }: { ctx: ModuleContext; session: Study
     if (!questions.length)
       throw new Error('Add a prompt and answer, or at least two choices, before practising.');
     setQueue(questions);
+    setReviewing(false);
     setIndex(0);
     setRevealed(false);
     setChoice(null);
@@ -95,6 +115,55 @@ export function StudyView({ ctx, session }: { ctx: ModuleContext; session: Study
     started.current = performance.now();
     session.startRound();
     setPlaying(true);
+  }
+  async function startReview() {
+    await session.save();
+    await session.saveRound();
+    const cards = dueCards(session.state.bank, session.state.reviews, dayOf(new Date()));
+    if (!cards.length)
+      throw new Error('Nothing is due today. Come back tomorrow, or practise instead.');
+    againOnce.current = new Set();
+    setQueue(cards);
+    setReviewing(true);
+    setIndex(0);
+    setRevealed(false);
+    setChoice(null);
+    setElapsed(0);
+    setSummary('');
+    started.current = performance.now();
+    session.startRound();
+    setPlaying(true);
+  }
+  // From Cards due today: open that set, read afresh, and start its review.
+  const openReview = useEffectEvent(() => {
+    setIndex(0);
+    setMissed([]);
+    void run(startReview);
+  });
+  useEffect(() => {
+    const path = session.takeReviewNext();
+    if (path === null) return;
+    session
+      .select(path)
+      .then(openReview)
+      .catch((e: unknown) => {
+        setError(String(e));
+      });
+  }, [session, state.reviewAsked]);
+  /** How well a card was known, in a review: sets its next day, and an Again comes back once. */
+  async function grade(g: Grade) {
+    if (!question) return;
+    await session.grade(question.id, g);
+    if (g === 'again' && !againOnce.current.has(question.id)) {
+      againOnce.current.add(question.id);
+      setQueue((q) => [...q, question]);
+      session.answer(question.id, false);
+      setIndex((i) => i + 1);
+      setRevealed(false);
+      setChoice(null);
+      return;
+    }
+    await answer(g !== 'again');
   }
   async function answer(correct: boolean) {
     if (!question || !session.round) return;
@@ -188,7 +257,7 @@ export function StudyView({ ctx, session }: { ctx: ModuleContext; session: Study
         <section className="study-round">
           <div className="study-toolbar">
             <span>
-              Question {index + 1} / {queue.length}
+              {reviewing ? 'Card' : 'Question'} {index + 1} / {queue.length}
             </span>
             <strong>
               {timeLabel(roundMinutes ? Math.max(0, roundMinutes * 60 - elapsed) : elapsed)}
@@ -234,7 +303,11 @@ export function StudyView({ ctx, session }: { ctx: ModuleContext; session: Study
                   <button
                     disabled={busy}
                     onClick={() => {
-                      void run(() => answer(choice === question.correct));
+                      void run(() =>
+                        reviewing
+                          ? grade(choice === question.correct ? 'good' : 'again')
+                          : answer(choice === question.correct),
+                      );
                     }}
                   >
                     Continue
@@ -247,24 +320,44 @@ export function StudyView({ ctx, session }: { ctx: ModuleContext; session: Study
               {revealed ? (
                 <>
                   <div className="study-answer">{question.answer}</div>
-                  <div className="study-toolbar">
-                    <button
-                      disabled={busy}
-                      onClick={() => {
-                        void run(() => answer(false));
-                      }}
+                  {reviewing ? (
+                    <div
+                      className="study-toolbar"
+                      role="group"
+                      aria-label="How well did you know it?"
                     >
-                      Practise again
-                    </button>
-                    <button
-                      disabled={busy}
-                      onClick={() => {
-                        void run(() => answer(true));
-                      }}
-                    >
-                      I knew it
-                    </button>
-                  </div>
+                      {GRADES.map(({ grade: g, label }) => (
+                        <button
+                          key={g}
+                          disabled={busy}
+                          onClick={() => {
+                            void run(() => grade(g));
+                          }}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="study-toolbar">
+                      <button
+                        disabled={busy}
+                        onClick={() => {
+                          void run(() => answer(false));
+                        }}
+                      >
+                        Practise again
+                      </button>
+                      <button
+                        disabled={busy}
+                        onClick={() => {
+                          void run(() => answer(true));
+                        }}
+                      >
+                        I knew it
+                      </button>
+                    </div>
+                  )}
                 </>
               ) : (
                 <button
@@ -482,6 +575,14 @@ export function StudyView({ ctx, session }: { ctx: ModuleContext; session: Study
               </label>
               <div className="study-toolbar">
                 <button
+                  disabled={busy || !due.length}
+                  onClick={() => {
+                    void run(startReview);
+                  }}
+                >
+                  Review due cards ({due.length})
+                </button>
+                <button
                   disabled={busy}
                   onClick={() => {
                     void run(() => start());
@@ -506,6 +607,10 @@ export function StudyView({ ctx, session }: { ctx: ModuleContext; session: Study
                   Practice history
                 </button>
               </div>
+              <p className="hint">
+                Reviews bring each card back when it is due: sooner if you forgot it, later as you
+                know it better. Practice goes through every card without changing that.
+              </p>
               {history.map((r, i) => (
                 <p key={i}>
                   {String(r.started)} · {String(r.correct)} / {String(r.total)} · {String(r.points)}{' '}

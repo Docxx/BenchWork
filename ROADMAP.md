@@ -118,7 +118,7 @@ architecture is in [SPEC.md](SPEC.md) and feature guides are in `docs/`.
 - [ ] Biology step two: Design a scheme tab, save as a line plan, Morgan explains a scheme
 - [ ] Biology step three: gene data (FlyBase symbols, Alliance orthologs and diseases), cached, and Morgan's orthologs tool
 - [ ] Biology step four: Genes widget beside pages, with Add to page
-- [ ] Biology step five: spaced repetition in Study Arcade, Cards due today, Make flashcards with Morgan
+- [x] Biology step five: spaced repetition in Study Arcade, Cards due today, Make flashcards with Morgan
 - [ ] Biology step six: viva simulator with a feedback page
 - [ ] Meaning search, only if keyword search proves not enough
 - [ ] Checked on the PC and the tablet

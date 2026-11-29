@@ -305,6 +305,24 @@ expected; any that turn out to be needed are asked about first.
    chapters sent once and cached. Ends with a feedback page in the Morgan folder, whose weak
    points can become flashcards. Typed answers only until voice is decided.
 
+Built in phase four step five:
+
+- **Reviews in Study Arcade**, for any set, with or without Morgan. **Review due cards** goes
+  through the cards due today, then up to 20 never seen. After each, **Again**, **Hard**,
+  **Good** or **Easy** sets its next day (an SM-2 style schedule: a day, then three, then
+  longer as the card is known); a card marked Again comes round once more at the end. A
+  multiple-choice card counts as Good when right and Again when wrong. **Start practice**
+  stays as it was and changes no schedule.
+- Reviews are kept in `Name.reviews.json` beside `Name.quiz.yaml`, so they sync, and the set's
+  own file is never changed by reviewing.
+- **Cards due today**, a Home card, lists each set with cards due; **Review** opens Study
+  Arcade on that set's review.
+- **Make flashcards** with Morgan, on a page and in the PDF reader (and so on Evidence Shelf
+  notes and viva feedback pages, which are pages). Up to 20 cards, each linked to its heading
+  or PDF page; the person ticks which to keep. **Add as a new study set** names it after the
+  source; **Add to a study set…** asks which. A set open in Study Arcade is changed there and
+  saved, so edits not yet saved are kept.
+
 ## How it works
 
 ```

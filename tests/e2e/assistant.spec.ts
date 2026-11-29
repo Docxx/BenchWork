@@ -872,3 +872,60 @@ test('summarises the week only when asked, with tools from the modules that are 
   expect(JSON.stringify(sent[0]?.messages)).toContain('Coming up');
   expect(sent[0]?.tools?.map((t) => t.name)).toContain('module_tasks__find');
 });
+
+test('makes flashcards from a page into a new study set, only those ticked', async ({ page }) => {
+  const cards = {
+    cards: [
+      { question: 'What does Drs-GFP report?', answer: 'Toll signalling.', where: 'Reporter' },
+      { question: 'Which adaptor acts below Toll?', answer: 'MyD88.', where: '' },
+    ],
+  };
+  await page.route('https://api.anthropic.com/**', async (route: Route) => {
+    if (route.request().method() === 'OPTIONS') {
+      await route.fulfill({ status: 204, headers: CORS });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      headers: { ...CORS, 'content-type': 'text/event-stream' },
+      body: sse([{ tool: 'give_answer', id: 'toolu_1', input: cards }]),
+    });
+  });
+
+  await page.goto('/');
+  await page.evaluate(async () => {
+    const memory = window.__benchworkMemory;
+    if (!memory) throw new Error('Use the memory platform');
+    memory.addFolder('C:/Vault', {
+      '.benchwork/config.json':
+        '{"version":1,"modules":{"ai":{"enabled":true},"study-arcade":{"enabled":true}}}',
+      'Lab/Toll.md': '# Toll\n\n## Reporter\n\nDrs-GFP reports Toll signalling.\n',
+    });
+    await memory.secureWrite('ai.api-key', JSON.stringify('sk-ant-e2e'));
+    memory.queuePick('C:/Vault');
+  });
+  await page.getByRole('button', { name: 'Open vault', exact: true }).click();
+  const tree = page.getByRole('tree', { name: 'Notebooks' });
+  await tree.getByRole('treeitem', { name: 'Lab' }).click();
+  await tree.getByRole('treeitem', { name: 'Toll' }).click();
+
+  await page.locator('.assistant-action').first().waitFor();
+  const direct = page.getByRole('button', { name: 'Make flashcards' });
+  if (await direct.isVisible()) await direct.click();
+  else {
+    await page.getByRole('button', { name: 'More from Morgan' }).click();
+    await page.getByRole('menuitem', { name: 'Make flashcards' }).click();
+  }
+
+  const suggestion = page.getByRole('region', { name: 'Suggestion' });
+  await suggestion.getByRole('checkbox', { name: /Which adaptor/ }).uncheck();
+  await suggestion.getByRole('button', { name: 'Add as a new study set' }).click();
+  await expect(suggestion.getByText(/Done: Add as a new study set/)).toBeVisible();
+
+  const set = await page.evaluate(
+    () => window.__benchworkMemory?.snapshot()['Teaching/Quizzes/Toll cards.quiz.yaml'] ?? '',
+  );
+  expect(set).toContain('What does Drs-GFP report?');
+  expect(set).toContain('[[Lab/Toll#Reporter]]');
+  expect(set).not.toContain('Which adaptor');
+});
