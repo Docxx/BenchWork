@@ -295,9 +295,27 @@ What you see is a suggestion:
 
 Cost: a 20-page paper is roughly 25 to 30 cents on Opus, about half on Sonnet.
 
-Needs: Morgan actions, image attachments (shared with handwriting to lab note), Morgan reading
-PDFs, the mind map module offering its outline and a "place under this card" function through
-an assistant tool, and suggested cards on the canvas.
+Built in phase two step three:
+
+- The Mind maps module offers both actions: "Add a paper" on a canvas's toolbar (choose a PDF
+  in the vault) and "Add to mind map" on the PDF reader's toolbar (choose a canvas). The
+  reader is where references open their PDFs, so References needs nothing of its own.
+- Core's `ctx.app.choose` shows the list, with a box to narrow it. An action whose `ask`
+  returns null (the person cancelled) stops quietly.
+- Morgan's answer is cards, not a placement: the outline it is given lists each card's id, and
+  it names the card each finding goes under. `freeSpot` in the module places each new card to
+  the right of its parent, below anything already there.
+- Suggested cards and arrows are saved in the map marked `suggested` (with the paper's name),
+  so they wait, faded and dashed, until kept or removed: each card has keep and remove
+  buttons, and a bar above the map has Keep all and Remove all. A map open in the editor
+  takes them straight in and widens the view to show them.
+- A suggested figure keeps where it is in the PDF (`figureFrom`: page and box) and is drawn
+  from the page. Only when it is kept is it cut out and saved in `attachments/Figures`, as the
+  PDF reader saves chosen figures, so removing a suggestion leaves no files behind. Figures
+  already chosen in the PDF reader (in its `.annot.json` notes) are offered to Morgan and used
+  as they are.
+- Findings and figures link to their page with "Open PDF · p. N", and the paper card links to
+  the PDF.
 
 ### Model and cost
 

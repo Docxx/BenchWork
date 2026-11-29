@@ -7,7 +7,7 @@ import type {
   ReadingAction,
 } from '@core/api';
 import { FigureSelector } from './FigureSelector';
-import { newStrokeId } from '@core/api';
+import { AssistantActions, newStrokeId } from '@core/api';
 import {
   emptyNotes,
   highlightBoxes,
@@ -672,6 +672,7 @@ export function PdfReader({ ctx, path }: { ctx: ModuleContext; path: string }) {
             Write on pages
           </button>
         </span>
+        <AssistantActions ctx={ctx} where="pdf" target={{ path }} />
         <label>
           Highlight colour{' '}
           <select

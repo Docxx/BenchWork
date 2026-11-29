@@ -243,3 +243,112 @@ test('turns handwriting into a lab note on that day’s page', async ({ page }) 
   // The drawing itself is unchanged.
   await expect(drawing).toBeVisible();
 });
+
+test('adds a paper to a mind map as suggested cards, kept with one click', async ({ page }) => {
+  const sent: { messages: { content: unknown }[] }[] = [];
+  const answer = {
+    summary: 'Drs-GFP reports Toll activity in the fat body.',
+    paper_under: 'toll',
+    findings: [
+      { text: 'Drs-GFP rises after infection.', page: 3, under: 'toll', new_branch: '' },
+      { text: 'Imd is not needed.', page: 5, under: '', new_branch: 'Other pathways' },
+    ],
+    figures: [
+      {
+        page: 1,
+        caption: 'Fig. 1: Blue square',
+        finding: 0,
+        known: '',
+        box: { x: 0.2, y: 0.2, w: 0.6, h: 0.6 },
+      },
+    ],
+  };
+  await page.route('https://api.anthropic.com/**', async (route: Route) => {
+    const request = route.request();
+    if (request.method() === 'OPTIONS') {
+      await route.fulfill({ status: 204, headers: CORS });
+      return;
+    }
+    sent.push(request.postDataJSON() as (typeof sent)[number]);
+    await route.fulfill({
+      status: 200,
+      headers: { ...CORS, 'content-type': 'text/event-stream' },
+      body: sse([{ tool: 'give_answer', id: 'toolu_1', input: answer }]),
+    });
+  });
+
+  await page.goto('/');
+  await page.evaluate(async () => {
+    const memory = window.__benchworkMemory;
+    if (!memory) throw new Error('Use the memory platform');
+    memory.addFolder('C:/Vault', {
+      '.benchwork/config.json':
+        '{"version":1,"modules":{"ai":{"enabled":true},"mind-maps":{"enabled":true}}}',
+      'Lab/Immunity.canvas.json': JSON.stringify({
+        version: 1,
+        items: [
+          { id: 'toll', kind: 'text', text: 'Toll pathway', x: 0, y: 0, width: 220, height: 100 },
+        ],
+        links: [],
+      }),
+      // A one-page PDF with a blue square, for the figure to be cut from.
+      'Papers/Drs reporter.pdf': [
+        '%PDF-1.4',
+        '1 0 obj <</Type /Catalog /Pages 2 0 R>> endobj',
+        '2 0 obj <</Type /Pages /Kids [3 0 R] /Count 1>> endobj',
+        '3 0 obj <</Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R>> endobj',
+        '4 0 obj <</Length 27>> stream',
+        '0 0 1 rg 50 50 100 100 re f',
+        'endstream endobj',
+        'trailer <</Root 1 0 R>>',
+        '%%EOF',
+      ].join('\n'),
+    });
+    await memory.secureWrite('ai.api-key', JSON.stringify('sk-ant-e2e'));
+    memory.queuePick('C:/Vault');
+  });
+  await page.getByRole('button', { name: 'Open vault', exact: true }).click();
+  const tree = page.getByRole('tree', { name: 'Notebooks' });
+  await tree.getByRole('treeitem', { name: 'Lab' }).click();
+  await tree.getByRole('treeitem', { name: 'Immunity' }).click();
+
+  await page.getByRole('button', { name: 'Add a paper' }).click();
+  const chooser = page.getByRole('dialog', { name: 'Add a paper to this map' });
+  await chooser.getByRole('button', { name: /Drs reporter/ }).click();
+
+  const bar = page.getByRole('status').filter({ hasText: 'suggested cards' });
+  await expect(bar).toContainText('5 suggested cards from Drs reporter');
+  // The paper went as a PDF, with the map's cards to place findings under.
+  const first = JSON.stringify(sent[0]?.messages[0]?.content);
+  expect(first).toContain('"type":"document"');
+  expect(first).toContain('toll: Toll pathway');
+  await expect(page.locator('.canvas-card.suggested')).toHaveCount(5);
+  // The figure shows from its page before it is kept.
+  await expect(page.getByRole('img', { name: 'Fig. 1: Blue square' })).toBeVisible();
+
+  await bar.getByRole('button', { name: 'Keep all' }).click();
+  await expect(page.locator('.canvas-card.suggested')).toHaveCount(0);
+  await expect
+    .poll(async () => {
+      const text = await page.evaluate(
+        () => window.__benchworkMemory?.snapshot()['Lab/Immunity.canvas.json'] ?? '',
+      );
+      const doc = JSON.parse(text) as {
+        items: { kind: string; path?: string; suggested?: string }[];
+        links: { from: string }[];
+      };
+      const figure = doc.items.find((i) => i.kind === 'image')?.path ?? '';
+      const saved = await page.evaluate(
+        (p) => p !== '' && p in (window.__benchworkMemory?.snapshot() ?? {}),
+        figure,
+      );
+      return {
+        cards: doc.items.length,
+        waiting: doc.items.filter((i) => i.suggested !== undefined).length,
+        fromToll: doc.links.filter((l) => l.from === 'toll').length,
+        figure: figure.startsWith('attachments/Figures/') && figure.endsWith('.png') && saved,
+      };
+    })
+    // The paper, its first finding and the new branch all hang from Toll pathway.
+    .toEqual({ cards: 6, waiting: 0, fromToll: 3, figure: true });
+});

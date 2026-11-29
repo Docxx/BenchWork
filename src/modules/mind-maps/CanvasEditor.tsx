@@ -35,7 +35,16 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { NoteText, NoteTextEditor, plainTextToMarkdown, type ModuleContext } from '@core/api';
+import {
+  AssistantActions,
+  NoteText,
+  NoteTextEditor,
+  plainTextToMarkdown,
+  type ModuleContext,
+} from '@core/api';
+import { cutFigure, saveFigure } from './figures';
+import { takeChanges } from './paperAction';
+import { accept, discard, figuresToCut, waiting, type PageBox } from './paperToMap';
 import {
   DEFAULT_SIZE,
   isFormatted,
@@ -124,6 +133,8 @@ type ArrowEdge = Edge<{ link: CanvasLink }>;
 interface CanvasActions {
   ctx: ModuleContext;
   setText: (id: string, text: string) => void;
+  /** Keeps suggested cards, or takes them away. */
+  decide: (ids: string[], keep: boolean) => void;
 }
 
 /** Opens what a card links to: a web address in the browser, or a vault page. */
@@ -177,6 +188,7 @@ function toEdge(link: CanvasLink): ArrowEdge {
     ...(typeof link.label === 'string' && link.label !== '' ? { label: link.label } : {}),
     ...(look.head ? { markerEnd: marker } : {}),
     ...(look.tail ? { markerStart: marker } : {}),
+    ...(link['suggested'] !== undefined ? { className: 'suggested' } : {}),
     data: { link },
   };
 }
@@ -275,12 +287,13 @@ function CardFrame({
   onDoubleClick?: () => void;
   children: ReactNode;
 }) {
-  const { ctx } = useActions();
+  const { ctx, decide } = useActions();
   const look = cardLook(item);
   const link = look.link;
+  const suggested = item['suggested'] !== undefined;
   return (
     <div
-      className={cardClass(look, kind)}
+      className={suggested ? `${cardClass(look, kind)} suggested` : cardClass(look, kind)}
       style={cardStyle(look)}
       title={title}
       onDoubleClick={onDoubleClick}
@@ -293,6 +306,30 @@ function CardFrame({
       <NodeResizer isVisible={selected} minWidth={min.width} minHeight={min.height} />
       <Handles />
       {children}
+      {suggested && (
+        <span className="card-decide nodrag">
+          <button
+            type="button"
+            aria-label="Keep this card"
+            title="Keep this card"
+            onClick={() => {
+              decide([item.id], true);
+            }}
+          >
+            ✓
+          </button>
+          <button
+            type="button"
+            aria-label="Remove this card"
+            title="Remove this card"
+            onClick={() => {
+              decide([item.id], false);
+            }}
+          >
+            ×
+          </button>
+        </span>
+      )}
       {typeof item['source'] === 'string' && typeof item['heading'] === 'string' && (
         <button
           type="button"
@@ -419,9 +456,58 @@ function PageCard({ data, selected }: NodeProps<CardNode>) {
   );
 }
 
+/** A suggested figure, drawn from its page until it is kept and saved as a picture. */
+function FigurePreview({
+  ctx,
+  from,
+  caption,
+}: {
+  ctx: ModuleContext;
+  from: { pdf: string; page: number; box: PageBox };
+  caption: string;
+}) {
+  const [problem, setProblem] = useState<string | null>(null);
+  const host = useCallback(
+    (element: HTMLDivElement | null) => {
+      if (!element) return;
+      let live = true;
+      cutFigure(ctx, from.pdf, from.page, from.box).then(
+        (canvas) => {
+          if (!live) return;
+          canvas.setAttribute('role', 'img');
+          canvas.setAttribute('aria-label', caption || 'Figure');
+          element.replaceChildren(canvas);
+        },
+        (err: unknown) => {
+          if (live) setProblem(err instanceof Error ? err.message : String(err));
+        },
+      );
+      return () => {
+        live = false;
+      };
+    },
+    [ctx, from.pdf, from.page, from.box, caption],
+  );
+  if (problem !== null)
+    return <p className="card-preview">The figure could not be shown. {problem}</p>;
+  return <div ref={host} className="figure-preview" />;
+}
+
+function figureFrom(item: CanvasItem): { pdf: string; page: number; box: PageBox } | null {
+  const raw = item['figureFrom'];
+  if (typeof raw !== 'object' || raw === null) return null;
+  const from = raw as Record<string, unknown>;
+  const box = from['box'] as PageBox | undefined;
+  return typeof from['pdf'] === 'string' && typeof from['page'] === 'number' && box
+    ? { pdf: from['pdf'], page: from['page'], box }
+    : null;
+}
+
 function ImageCard({ data, selected }: NodeProps<CardNode>) {
   const { ctx } = useActions();
   const path = data.item.path ?? '';
+  const cut = path === '' ? figureFrom(data.item) : null;
+  const caption = typeof data.item['title'] === 'string' ? data.item['title'] : '';
   // Keep one source while dragging or resizing. Browser-backed vaults allocate
   // a fresh blob URL on every call to fileUrl.
   const showImage = useCallback(
@@ -445,10 +531,16 @@ function ImageCard({ data, selected }: NodeProps<CardNode>) {
       kind="image-card"
       selected={selected}
       min={{ width: 60, height: 40 }}
-      title="Double-click to open"
-      onDoubleClick={() => void ctx.app.open(path)}
+      title={caption || 'Double-click to open'}
+      onDoubleClick={() => {
+        if (path !== '') void ctx.app.open(path);
+      }}
     >
-      <img ref={showImage} alt={fileName(path)} draggable={false} />
+      {cut !== null ? (
+        <FigurePreview ctx={ctx} from={cut} caption={caption} />
+      ) : (
+        <img ref={showImage} alt={caption || fileName(path)} draggable={false} />
+      )}
     </CardFrame>
   );
 }
@@ -677,6 +769,63 @@ function Board({ ctx, path }: { ctx: ModuleContext; path: string }) {
       if (card) onConnect({ source: from, target: card, sourceHandle: null, targetHandle: null });
     },
     [onConnect],
+  );
+
+  /** Puts a changed map on the board and saves it. */
+  const replaceDoc = useCallback(
+    (change: (doc: CanvasDoc) => CanvasDoc) => {
+      if (base.current === null) return;
+      const next = change(toDoc(base.current, latest.current.nodes, latest.current.edges));
+      base.current = next;
+      const state = { nodes: next.items.map(toNode), edges: next.links.map(toEdge) };
+      setNodes(state.nodes);
+      setEdges(state.edges);
+      changed(state);
+    },
+    [changed],
+  );
+
+  // Suggestions for this map, such as from a paper, come straight in while it is open,
+  // and the view widens to show them.
+  useEffect(
+    () =>
+      takeChanges(path, (change) => {
+        replaceDoc(change);
+        setTimeout(() => {
+          void flow.fitView({ duration: 300 });
+        }, 50);
+      }),
+    [path, replaceDoc, flow],
+  );
+
+  const [deciding, setDeciding] = useState(false);
+  /** Keeps suggested cards (cutting their figures from the paper first) or removes them. */
+  const decide = useCallback(
+    (ids: string[] | null, keep: boolean) => {
+      if (base.current === null) return;
+      if (!keep) {
+        replaceDoc((doc) => discard(doc, ids));
+        return;
+      }
+      const doc = toDoc(base.current, latest.current.nodes, latest.current.edges);
+      const figures = figuresToCut(doc, ids);
+      setDeciding(true);
+      void Promise.all(
+        figures.map(async (f) => [f.id, await saveFigure(ctx, f.pdf, f.page, f.box)] as const),
+      )
+        .then((saved) => {
+          replaceDoc((current) => accept(current, ids, new Map(saved)));
+        })
+        .catch((err: unknown) => {
+          ctx.app.notify(
+            `The figures could not be saved, so nothing was kept. ${err instanceof Error ? err.message : String(err)}`,
+          );
+        })
+        .finally(() => {
+          setDeciding(false);
+        });
+    },
+    [ctx, replaceDoc],
   );
 
   const setText = useCallback(
@@ -1060,13 +1209,44 @@ function Board({ ctx, path }: { ctx: ModuleContext; path: string }) {
     incoming.length === 1 ? nodes.find((n) => n.id === incoming[0]?.source) : undefined;
   const selectedArrows = edges.filter((e) => e.selected === true);
 
+  const suggestions = waiting({ version: 1, items: nodes.map((n) => n.data.item), links: [] });
+
   if (problem !== null) return <p className="notice">This canvas could not be read. {problem}</p>;
   if (!loaded) return <p className="hint">Reading the canvas…</p>;
 
   return (
-    <Actions.Provider value={{ ctx, setText }}>
+    <Actions.Provider value={{ ctx, setText, decide }}>
       <div className="canvas-view">
+        {suggestions.count > 0 && (
+          <div className="canvas-suggestions" role="status">
+            <span>
+              {suggestions.count} suggested {suggestions.count === 1 ? 'card' : 'cards'}
+              {suggestions.from.length > 0 ? ` from ${suggestions.from.join(', ')}` : ''}. Keep or
+              remove each one, or all at once.
+            </span>
+            <button
+              type="button"
+              disabled={deciding || changedElsewhere}
+              onClick={() => {
+                decide(null, true);
+              }}
+            >
+              {deciding ? 'Saving the figures…' : 'Keep all'}
+            </button>
+            <button
+              type="button"
+              className="quiet"
+              disabled={deciding || changedElsewhere}
+              onClick={() => {
+                decide(null, false);
+              }}
+            >
+              Remove all
+            </button>
+          </div>
+        )}
         <div className="canvas-toolbar">
+          <AssistantActions ctx={ctx} where="canvas" target={{ path }} />
           <button
             type="button"
             title={

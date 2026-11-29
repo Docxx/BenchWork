@@ -4,6 +4,7 @@ import { defineModule } from '@core/api';
 import { CANVAS_ENDING } from './canvasFile';
 import { CanvasList, createCanvas } from './CanvasList';
 import { MindMapView } from './MindMapView';
+import { addPaperAction, addToMapAction } from './paperAction';
 import './mind-maps.css';
 
 /**
@@ -60,6 +61,10 @@ export default defineModule({
           createElement(CanvasEditor, { ctx, path }),
         ),
     });
+    // Shown only while an assistant is on: a paper's summary, findings and figures as cards.
+    ctx.assistant.action(addPaperAction(ctx));
+    ctx.assistant.action(addToMapAction(ctx));
+
     ctx.commands.register({
       id: 'mind-maps.newCanvas',
       title: 'New canvas',
