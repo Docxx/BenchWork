@@ -2,10 +2,13 @@ import { createElement } from 'react';
 import { ClipboardCheck } from 'lucide-react';
 import { defineModule } from '@core/api';
 import { addDays, loadEntries, scheduleItem, stepsOf, text, validDay } from '../research/api';
+import { runTools } from './assistant';
 import { ProtocolRunner } from './ProtocolRunner';
 
 export default defineModule({
   activate(ctx) {
+    // What Morgan can look up about runs, while it is on.
+    for (const tool of runTools(ctx)) ctx.assistant.register(tool);
     ctx.views.registerPageView({
       id: 'protocol-runner.view',
       title: 'Protocol Runner',

@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { Bug } from 'lucide-react';
 import { defineModule } from '@core/api';
 import { FlyToday } from './CrossesTab';
+import { registerFlyTools } from './assistant';
 import { FlyRoomView } from './FlyRoomView';
 import { steps } from './schedule';
 import { FlyStore } from './store';
@@ -22,6 +23,9 @@ export default defineModule({
     ctx.vault.watch((change) => {
       void store.refresh(change.paths);
     });
+
+    // What Morgan can look up here, while it is on: stocks, flips, crosses and plans.
+    registerFlyTools(ctx, store);
 
     ctx.views.registerPageView({
       id: VIEW,

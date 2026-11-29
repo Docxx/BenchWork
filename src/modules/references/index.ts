@@ -8,6 +8,7 @@ import { LibraryPanel } from './LibraryPanel';
 import { LibraryBrowser } from './LibraryBrowser';
 import { openNote, referenceType } from './notes';
 import { ReferencesSettings } from './SettingsPanel';
+import { referenceTools } from './assistant';
 import { LibraryState } from './state';
 import { ZoteroConnection } from './zoteroAccount';
 import { ReadingDesk, HighlightToMap } from './ReadingDesk';
@@ -29,6 +30,8 @@ import { BookOpen, Library } from 'lucide-react';
 export default defineModule({
   async activate(ctx) {
     const library = new LibraryState(ctx);
+    // What Morgan can look up in the library, while it is on.
+    for (const tool of referenceTools(ctx, library)) ctx.assistant.register(tool);
     const zotero = new ZoteroConnection(ctx, library);
     ctx.views.registerPageView({
       id: 'references.branchOutline',
