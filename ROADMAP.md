@@ -111,6 +111,10 @@ architecture is in [SPEC.md](SPEC.md) and feature guides are in `docs/`.
 - [ ] Page summary and Meetings options
 - [x] Writing step one: Morgan on pages, Summarise this page, Draft from my notes with library citations
 - [ ] Writing and planning: citation check, outline from a map, meeting prep, action items to Tasks, weekly summary
+- [ ] Ortholog annotation: Genes widget with human orthologs and diseases, Fly room (personal)
+- [ ] Cross scheme designer: target genotype to a full scheme with selection keys, Fly room (personal)
+- [ ] Viva flashcards: cards from notes and papers, spaced repetition in Study Arcade
+- [ ] Viva simulator: examiner questioning from chapters and data, with a feedback page
 - [ ] Meaning search, only if keyword search proves not enough
 - [ ] Checked on the PC and the tablet
 

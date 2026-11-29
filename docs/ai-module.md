@@ -124,6 +124,93 @@ Built in phase three step one:
 - Core: `ctx.app.changePage` changes a page's text safely (an open page is saved first), and
   `appendToPage` now uses it.
 
+### Biology-aware features
+
+Four features that know about flies and about a PhD. The genetics and gene data come from
+code and curated databases, not from the model: Morgan explains, chooses and words things,
+but never works out a cross or an ortholog from memory.
+
+#### Ortholog annotation
+
+A fly gene named in a note gets its human orthologs and their disease associations, in the
+style of a DIOPT lookup.
+
+- **Where:** a **Genes** widget beside pages lists the fly genes on the open page. Each shows
+  its human orthologs, best first, with how many prediction methods agree (the DIOPT score)
+  and whether it is the best match both ways, and the human diseases linked to each
+  ortholog. Links go to FlyBase and the Alliance page.
+- **Which words are genes:** FlyBase gene symbols, matched as written (case matters), so
+  `Myd88`, `Drs` and `spz` match but ordinary words do not. Symbols shorter than three letters
+  and symbols that are also common English words are only matched when linked or written as
+  code. Genes in Fly room genotypes on the page count too.
+- **Nothing is written by itself:** "Add to page" puts a short ortholog line under the
+  gene's first mention, as a suggestion like any other. The widget alone changes no file.
+- **Data:** the Alliance of Genome Resources API, which carries DIOPT-based orthology with
+  scores and Disease Ontology annotations in one place, free and without a key. The gene
+  symbol list comes from FlyBase's published files. Both are cached in the disposable index
+  folder and refreshed monthly; with no internet, the cache is used. The exact endpoints are
+  confirmed when this is built.
+- **Privacy:** only gene symbols and IDs are sent, never note text.
+- **Morgan:** an `orthologs` tool, so "What is the human ortholog of Myd88, and is it linked
+  to disease?" is answered from the same data, with the source.
+- **Module:** part of Fly room (personal), since it is fly-specific. It works without Morgan.
+
+#### Viva simulator
+
+Examiner-style questioning drawn from the person's own chapters and data.
+
+- **Starting:** a **Viva practice** view. Choose the chapters (manuscript pages), and
+  optionally runs, evidence notes and papers to draw on; the examiner's manner (supportive,
+  typical, tough); and the length (such as 10 main questions, about 30 minutes).
+- **How it runs:** Morgan asks one question at a time, as an examiner would: why this
+  approach, what a result means, what else could explain it, what the limits are, how it fits
+  the field. Each answer is weighed against the chapters and data. A weak, vague or wrong
+  answer gets a follow-up that pushes on it; a strong one moves on. Questions cite the part of
+  the thesis they come from.
+- **Answers:** typed, or spoken on the tablet once voice is decided.
+- **Afterwards:** a feedback page in the Morgan folder: each question and answer, what was
+  strong, what was weak and why, and what to reread, linked to the chapters. Weak points can
+  become flashcards.
+- **Cost:** the chapters are sent once and cached, so each later turn is cheap. About $1 to
+  $3 for a 30-minute session on Opus, less on Sonnet. The spend limit applies.
+
+#### Viva flashcards
+
+Spaced-repetition cards made from reading notes and key papers.
+
+- **Making cards:** "Make flashcards" on a page, a PDF, the Evidence Shelf or a viva
+  feedback page. Morgan suggests question-and-answer cards (definitions, findings with their
+  evidence, methods, numbers worth knowing), each linked to its source. The person ticks
+  which to keep, and they go into a Study Arcade set.
+- **Spaced repetition:** added to Study Arcade itself, so it works for any set, with or
+  without Morgan. After each card the person says how well they knew it (again, hard, good,
+  easy), and the next review is set by a simple SM-2 style schedule. A "Cards due today"
+  widget shows the count and opens a review.
+- **Storage:** cards stay in the set's file in the vault; review history is kept beside it,
+  so it syncs between the PC and the tablet.
+
+#### Cross scheme designer
+
+Give it a target genotype and it works out the full cross scheme.
+
+- **The planner is code:** Fly room's genetics engine searches for the shortest scheme from
+  the stocks in the collection to the target genotype, generation by generation: which flies
+  to cross, which balancers keep each allele, and which progeny to pick. It handles the X, 2
+  and 3, balancers and dominant markers, lethal combinations, and males for X-linked alleles.
+  Where two alleles must end up on the same chromosome, it adds a recombination step with a
+  screening note rather than pretending it is a simple cross.
+- **What it gives:** the number of generations; for each step, the parents (stock or earlier
+  progeny), the cross written out, the share of progeny wanted, and a selection key (the
+  markers to select for and against, and virgins or males); timings at the chosen
+  temperature; and the stocks needed that are not in the collection.
+- **Where:** a **Design a scheme** tab in Fly room. Type or build the target genotype, and
+  choose the temperature and any stocks to prefer or avoid.
+- **Morgan:** explains the scheme in plain words, answers "why this balancer?", and can
+  suggest a target from a note ("the genotype for the Toll reporter experiment"). The scheme
+  can be saved as a transgenic line plan, so it is tracked like any other plan.
+- **Checks:** each step's progeny is worked out with the same cross engine as the planner,
+  so the scheme and the planner never disagree.
+
 ## How it works
 
 ```
@@ -444,7 +531,10 @@ menu uses the name that module gives ("Morgan").
    paper to mind map, then References, Fly Room and Protocol Runner.
 3. **Writing and planning.** Draft from notes with library citations, citation check, outline
    from a mind map, meeting prep, action items to Tasks, weekly summary.
-4. **Meaning search**, if phase one shows keyword search misses too much.
+4. **Biology-aware.** Ortholog annotation, cross scheme designer (both in Fly room, working
+   without Morgan), viva flashcards with spaced repetition in Study Arcade, and the viva
+   simulator.
+5. **Meaning search**, if phase one shows keyword search misses too much.
 
 Each phase ships with Vitest tests using a fake model (no network in tests), and a Playwright
 test for the panel: ask a question, see source chips, open a source, accept a suggestion.
@@ -453,3 +543,6 @@ test for the panel: ask a question, see source chips, open a source, accept a su
 
 - **Voice:** asking by voice on the tablet at the bench, or typing only?
 - **Phone:** should the label app on the phone get a small "ask" box too, or stay as it is?
+- **Gene data:** the Alliance of Genome Resources API for orthologs and diseases, or DIOPT's
+  own service? The Alliance is suggested: one source, no key, disease data included.
+- **Viva voice:** spoken answers in the viva simulator depend on the voice question above.
