@@ -104,6 +104,7 @@ architecture is in [SPEC.md](SPEC.md) and feature guides are in `docs/`.
 - [x] Ask my vault: side panel, settings (key, model, limit, private folders), answers with source chips, conversations saved as pages
 - [ ] Ask my vault checked with a real API key on the PC
 - [ ] Morgan actions: options in other modules, shown only while Morgan is on
+- [ ] Handwriting to lab note: picture of the ink and recognised text in, a lab note suggestion out
 - [ ] Reading and bench: PDF summaries, methods and claims to the Evidence Shelf, Fly Room and Protocol Runner tools
 - [ ] Writing and planning: drafts with library citations, citation check, meeting prep, action items to Tasks
 - [ ] Meaning search, only if keyword search proves not enough

@@ -68,6 +68,8 @@ in Settings > Modules, and switching it off leaves every file as it was.
   answered from the protocol being run, with the step highlighted.
 - **Run notes:** handwritten notes from a run, once recognised, turned into a structured run
   note as a suggestion.
+- **Handwriting to lab note:** a "Make a lab note" option on handwritten pages. See
+  [Handwriting to lab note](#handwriting-to-lab-note).
 - **Stocks:** "Which stocks carry CyO?", "What is due a flip this week?", "Where is Drs-GFP
   kept?", answered by Fly Room's own actions.
 - **Crossing checks:** reads a line plan and checks each cross against the stock genotypes and,
@@ -191,12 +193,48 @@ First actions to offer:
 
 | Module          | Where             | Actions                                                     |
 | --------------- | ----------------- | ----------------------------------------------------------- |
+| Handwriting     | Ink page, lasso   | Make a lab note (suggestion)                                |
 | References      | Reference details | Summarise this paper; What do my notes say about this?      |
 | Fly Room        | Cross plan, stock | Check this cross plan; Which stocks do I need for this?     |
 | Protocol Runner | Run view          | What went differently last time I ran this?                 |
 | Mind maps       | Canvas menu       | Suggest branches from my notes                              |
 | Pages           | Page menu         | Turn these notes into a summary (suggestion)                |
 | Meetings        | Meeting page      | Prepare for this meeting; Pull out the actions (suggestion) |
+
+#### Handwriting to lab note
+
+A "Make a lab note" option on handwritten pages and ink blocks, shown only while Morgan is on.
+It is the first Morgan action to build.
+
+What Morgan is sent:
+
+- **A picture of the ink.** The strokes are drawn to an image (PNG) on the device, so Morgan
+  reads arrows, quick tables and crossings-out as well as words. This works on the PC too,
+  where the device recogniser is not available.
+- **The recognised text,** where the device recogniser has already read the strokes, as a
+  second guide for hard words.
+- **Context:** the date the ink was written, the page and its notebook. Morgan's usual tools
+  check stock, reagent, protocol and people names against the vault.
+
+What comes back is a suggestion, never a direct edit:
+
+- A tidy note in the lab layout (Plan, Bench notes, Experiments, Tomorrow), from the Lab
+  notebook's daily template when it is there.
+- Stocks, protocols and people it recognises become links.
+- Words it cannot read are marked for checking (for example `[unclear: "?ul"]`), never guessed.
+- "Add to lab note" puts it into that day's daily page under Bench notes, creating the page
+  from the template if needed. "Add as a new page" is the other choice.
+
+What stays safe:
+
+- The ink is never changed or deleted, and the lab note links back to the handwritten page.
+- Recognised text is saved beside the strokes, as the ink rules say.
+- Only the ink chosen is sent: the whole page, or a lasso selection.
+
+Cost: one page of handwriting is about 1,500 image tokens plus the answer, a few cents on Opus.
+
+Needs from the core: Morgan actions (above), the handwriting module drawing strokes to an
+image, and `ctx.assistant` able to attach an image to a question.
 
 ### Model and cost
 
@@ -253,8 +291,8 @@ actions in other modules, plus a way for the core to open the Morgan panel with 
    the conversation loop, core tools, source chips.
 2. **Reading and bench.** PDF summary, methods and claims to the Evidence Shelf, compare
    papers. Fly Room tools: find stock, flips due, check genotype, check line plan. Protocol
-   Runner tools. Morgan actions in other modules, starting with References, Fly Room and
-   Protocol Runner.
+   Runner tools. Morgan actions in other modules, starting with handwriting to lab note, then
+   References, Fly Room and Protocol Runner.
 3. **Writing and planning.** Draft from notes with library citations, citation check, outline
    from a mind map, meeting prep, action items to Tasks, weekly summary.
 4. **Meaning search**, if phase one shows keyword search misses too much.
