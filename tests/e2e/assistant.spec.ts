@@ -823,3 +823,52 @@ test('pulls the actions out of a meeting into follow-up tasks, only those ticked
   expect(files['Lab/Follow-ups.md']).not.toContain('Repeat the stain');
   expect(files['Research/Meetings/Sam.meeting.yaml']).toContain('Order balancers');
 });
+
+test('summarises the week only when asked, with tools from the modules that are on', async ({
+  page,
+}) => {
+  const sent: { messages: unknown[]; tools?: { name: string }[] }[] = [];
+  await page.route('https://api.anthropic.com/**', async (route: Route) => {
+    if (route.request().method() === 'OPTIONS') {
+      await route.fulfill({ status: 204, headers: CORS });
+      return;
+    }
+    sent.push(route.request().postDataJSON() as (typeof sent)[number]);
+    await route.fulfill({
+      status: 200,
+      headers: { ...CORS, 'content-type': 'text/event-stream' },
+      body: sse([{ text: '## Still open\n\n- Order balancers, overdue' }]),
+    });
+  });
+
+  await page.goto('/');
+  await page.evaluate(async () => {
+    const memory = window.__benchworkMemory;
+    if (!memory) throw new Error('Use the memory platform');
+    memory.addFolder('C:/Vault', {
+      '.benchwork/config.json':
+        '{"version":1,"modules":{"ai":{"enabled":true},"tasks":{"enabled":true}}}',
+      'Lab/Plan.md': '# Plan\n\n- [ ] Order balancers 📅 2020-01-01\n',
+    });
+    await memory.secureWrite('ai.api-key', JSON.stringify('sk-ant-e2e'));
+    memory.queuePick('C:/Vault');
+  });
+  await page.getByRole('button', { name: 'Open vault', exact: true }).click();
+  // Tasks is on and ready, so Morgan has its tool.
+  await expect(
+    page
+      .getByRole('navigation', { name: 'Vault' })
+      .getByRole('button', { name: 'Tasks', exact: true }),
+  ).toBeVisible();
+  await page.getByRole('tab', { name: 'Morgan' }).click();
+  const panel = page.getByRole('region', { name: 'Morgan' });
+  // Nothing goes until the person asks.
+  expect(sent).toHaveLength(0);
+  await panel.getByRole('button', { name: 'Summarise my week' }).click();
+
+  await expect(panel.getByText(/^Summarise my week \(.+\)\.$/)).toBeVisible();
+  await expect(panel.getByText('Order balancers, overdue')).toBeVisible();
+  expect(sent).toHaveLength(1);
+  expect(JSON.stringify(sent[0]?.messages)).toContain('Coming up');
+  expect(sent[0]?.tools?.map((t) => t.name)).toContain('module_tasks__find');
+});

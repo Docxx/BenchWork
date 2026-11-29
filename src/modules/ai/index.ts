@@ -7,6 +7,7 @@ import { Conversation } from './conversation';
 import { draftAction, summariseAction } from './pageActions';
 import { SettingsPanel } from './SettingsPanel';
 import { SettingsStore } from './settings';
+import { weekRequest } from './week';
 import './ai.css';
 
 export default defineModule({
@@ -36,6 +37,15 @@ export default defineModule({
     // Options on every page, while Morgan is on.
     ctx.assistant.action(summariseAction(ctx));
     ctx.assistant.action(draftAction(ctx));
+    // Only when asked: never sent or scheduled by itself.
+    ctx.commands.register({
+      id: 'ai.week',
+      title: 'Summarise my week with Morgan',
+      run: async () => {
+        conversation.start(weekRequest());
+        await ctx.views.showWidget('ai.ask');
+      },
+    });
     ctx.views.registerSettingsPanel({
       id: 'ai.settings',
       render: () => createElement(SettingsPanel, { ctx, store }),

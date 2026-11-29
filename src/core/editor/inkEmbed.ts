@@ -23,6 +23,8 @@ export interface InkAccess {
   actions?: (file: string) => readonly { id: string; label: string }[];
   /** Runs one of `actions`; `edit` lets the person change its question first. */
   runAction?: (id: string, file: string, edit: boolean) => void;
+  /** Calls back when `actions` may have changed, such as a module starting; returns a stop. */
+  onActionsChange?: (listener: () => void) => () => void;
 }
 
 /** How long after writing stops before the drawing's text is read, in ms. */
@@ -125,7 +127,11 @@ export function inkEmbedView(
       }),
     );
   };
+  // Drawn now, again as the pointer comes in, and when modules' options come
+  // or go (the AI module may start after the drawing is shown).
+  showOptions();
   dom.addEventListener('pointerenter', showOptions);
+  const stopOptions = access.onActionsChange?.(showOptions);
   dom.append(host, resize, remove, options);
 
   let ink: Ink = emptyInk(0, NEW_INK_HEIGHT);
@@ -226,6 +232,7 @@ export function inkEmbedView(
     destroy: () => {
       live = false;
       if (reading !== null) clearTimeout(reading);
+      stopOptions?.();
       surface?.destroy();
     },
   };

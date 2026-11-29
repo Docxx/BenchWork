@@ -78,6 +78,14 @@ export function PageEditor({ page }: { page: OpenPage }) {
                   path: file,
                   data: { page: page.path },
                 }),
+              onActionsChange: (listener) =>
+                store.subscribe((now, before) => {
+                  if (
+                    now.assistantActions !== before.assistantActions ||
+                    now.assistantHandlers !== before.assistantHandlers
+                  )
+                    listener();
+                }),
               runAction: (id, file, edit) => {
                 const target = { path: file, data: { page: page.path } };
                 runAssistantAction(store.getState(), id, target, edit).catch((err: unknown) => {

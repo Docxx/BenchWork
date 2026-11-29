@@ -165,6 +165,18 @@ Built in phase three step four:
   follow-up page, or today's daily page, and adds them to its follow-ups. From a page, **Add
   as tasks on this page** puts them under an "Actions" heading. Either way Tasks shows them.
 
+Built in phase three step five:
+
+- **Summarise my week**, a button in Morgan's panel before a conversation starts, and the
+  command "Summarise my week with Morgan". Only on request: nothing is sent or scheduled by
+  itself. Morgan is told the week (Monday to Sunday) and the seven days ahead, and uses the
+  tools of whichever modules are on: pages and records changed this week, runs, meetings,
+  tasks overdue and due, stocks due a flip, and papers. The answer comes in the panel as
+  usual, under Done, Still open, Coming up and Papers (only those with something in them),
+  ending with what most needs doing next.
+- A drawing's options, such as "Make a lab note", now show when Morgan starts after the
+  drawing is already on screen, without moving the pointer away and back.
+
 ### Biology-aware features
 
 Four features that know about flies and about a PhD. The genetics and gene data come from

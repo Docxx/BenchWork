@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import type { AssistantSuggestion, ModuleContext } from '@core/api';
 import type { Conversation, Turn } from './conversation';
 import { citedIds, splitCitations, type Source, type SourceBook } from './sources';
+import { weekRequest } from './week';
 
 /** `**bold**` as bold; everything else as plain text. */
 function inline(text: string, key: string): ReactNode[] {
@@ -348,10 +349,22 @@ export function AskPanel({
   return (
     <section className="ai-panel" aria-label="Morgan">
       {state.turns.length === 0 ? (
-        <p className="hint ai-empty">
-          Ask about anything in your vault. Answers link to the notes they come from, and each
-          conversation is saved in the Morgan folder.
-        </p>
+        <div className="ai-empty">
+          <p className="hint">
+            Ask about anything in your vault. Answers link to the notes they come from, and each
+            conversation is saved in the Morgan folder.
+          </p>
+          <button
+            type="button"
+            className="quiet"
+            disabled={state.busy}
+            onClick={() => {
+              conversation.start(weekRequest());
+            }}
+          >
+            Summarise my week
+          </button>
+        </div>
       ) : (
         <div className="ai-turns">
           {state.turns.map((turn, i) => (
