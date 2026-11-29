@@ -4,6 +4,7 @@ import { defineModule } from '@core/api';
 import { CANVAS_ENDING } from './canvasFile';
 import { CanvasList, createCanvas } from './CanvasList';
 import { MindMapView } from './MindMapView';
+import { outlineAction } from './outlineAction';
 import { addPaperAction, addToMapAction, branchesAction } from './paperAction';
 import './mind-maps.css';
 
@@ -65,6 +66,7 @@ export default defineModule({
     ctx.assistant.action(addPaperAction(ctx));
     ctx.assistant.action(addToMapAction(ctx));
     ctx.assistant.action(branchesAction(ctx));
+    ctx.assistant.action(outlineAction(ctx));
 
     ctx.commands.register({
       id: 'mind-maps.newCanvas',

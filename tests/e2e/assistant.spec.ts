@@ -637,6 +637,8 @@ test('checks citations on a page and adds only those ticked, from the library', 
   await tree.getByRole('treeitem', { name: 'Intro' }).click();
   await expect(page.getByRole('textbox', { name: 'Page title' })).toHaveValue('Intro');
 
+  // Wait for Morgan's options, then use the button or the menu beside it.
+  await expect(page.locator('.assistant-action').first()).toBeVisible();
   const direct = page.getByRole('button', { name: 'Check citations' });
   if (await direct.isVisible()) await direct.click();
   else {
@@ -652,4 +654,94 @@ test('checks citations on a page and adds only those ticked, from the library', 
   );
   expect(saved).toContain('in the fat body [@lemaitre2007]. Spatzle is cleaved by SPE.');
   expect(saved).not.toContain('invented2020');
+});
+
+test('makes an outline page from a mind map, linked on the map', async ({ page }) => {
+  const sent: { messages: { content: unknown }[] }[] = [];
+  await page.route('https://api.anthropic.com/**', async (route: Route) => {
+    if (route.request().method() === 'OPTIONS') {
+      await route.fulfill({ status: 204, headers: CORS });
+      return;
+    }
+    sent.push(route.request().postDataJSON() as (typeof sent)[number]);
+    await route.fulfill({
+      status: 200,
+      headers: { ...CORS, 'content-type': 'text/event-stream' },
+      body: sse([
+        {
+          tool: 'give_answer',
+          id: 'toolu_1',
+          input: { outline: '## Why a reporter\n\nWhat Drs-GFP shows.\n\nDraw on: [[Lab/Drs]]' },
+        },
+      ]),
+    });
+  });
+
+  await page.goto('/');
+  await page.evaluate(async () => {
+    const memory = window.__benchworkMemory;
+    if (!memory) throw new Error('Use the memory platform');
+    memory.addFolder('C:/Vault', {
+      '.benchwork/config.json':
+        '{"version":1,"modules":{"ai":{"enabled":true},"mind-maps":{"enabled":true}}}',
+      'Lab/Toll.canvas.json': JSON.stringify({
+        version: 1,
+        items: [
+          {
+            id: 'root',
+            kind: 'text',
+            text: 'Toll in the fat body',
+            x: 0,
+            y: 0,
+            width: 220,
+            height: 100,
+          },
+          {
+            id: 'drs',
+            kind: 'text',
+            text: 'Drs-GFP reporter',
+            x: 320,
+            y: 0,
+            width: 220,
+            height: 100,
+          },
+        ],
+        links: [{ id: 'l1', from: 'root', to: 'drs' }],
+      }),
+    });
+    await memory.secureWrite('ai.api-key', JSON.stringify('sk-ant-e2e'));
+    memory.queuePick('C:/Vault');
+  });
+  await page.getByRole('button', { name: 'Open vault', exact: true }).click();
+  const tree = page.getByRole('tree', { name: 'Notebooks' });
+  await tree.getByRole('treeitem', { name: 'Lab' }).click();
+  await tree.getByRole('treeitem', { name: 'Toll' }).click();
+
+  // Wait for Morgan's options, then use the button or the menu beside it.
+  await expect(page.locator('.assistant-action').first()).toBeVisible();
+  const direct = page.getByRole('button', { name: 'Make an outline page' });
+  if (await direct.isVisible()) await direct.click();
+  else {
+    await page.getByRole('button', { name: 'More from Morgan' }).click();
+    await page.getByRole('menuitem', { name: 'Make an outline page' }).click();
+  }
+  const panel = page.getByRole('region', { name: 'Morgan' });
+  await expect(panel.getByText('Make an outline page from the map "Toll".')).toBeVisible();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(JSON.stringify(sent[0]?.messages)).toContain('- Toll in the fat body');
+
+  await panel.getByRole('button', { name: 'Add as a new page, linked on the map' }).click();
+  await expect(panel.getByText(/Done: Add as a new page, linked on the map/)).toBeVisible();
+  const files = await page.evaluate(() => window.__benchworkMemory?.snapshot() ?? {});
+  expect(files['Lab/Toll outline.md']).toContain('## Why a reporter');
+  // The open map takes the card in and saves it a moment later.
+  await expect
+    .poll(async () => {
+      const text = await page.evaluate(
+        () => window.__benchworkMemory?.snapshot()['Lab/Toll.canvas.json'] ?? '{}',
+      );
+      const map = JSON.parse(text) as { items: { kind: string; path?: string }[] };
+      return map.items.some((i) => i.kind === 'page' && i.path === 'Lab/Toll outline.md');
+    })
+    .toBe(true);
 });

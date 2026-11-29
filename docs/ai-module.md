@@ -135,6 +135,19 @@ Built in phase three step two:
   listed to check. A sentence no longer in the page as written is left alone, with a note.
 - Summarise this page now sends the page as an attachment too.
 
+Built in phase three step three:
+
+- **Make an outline page** on a map (from Mind maps): the whole map, or the branch under the
+  one card chosen. Morgan is given the map as an indented tree, each card with what it links
+  to (pages, links, PDF pages), and reads the linked notes. It suggests an outline: `## `
+  headings in the order the argument should run, a line or two under each, and a "Draw on:"
+  line of `[[note]]` links and `[@key]` works. Keys not in the library are listed to check.
+- **Add as a new page** puts it beside the map; **Add as a new page, linked on the map** also
+  adds a page card under the chosen card (or beside the map), placed clear of the others.
+- The existing "Create writing outline" button stays as it was: it copies the branches
+  without reading anything.
+- A map whose arrows form a loop still gives its whole tree.
+
 ### Biology-aware features
 
 Four features that know about flies and about a PhD. The genetics and gene data come from
