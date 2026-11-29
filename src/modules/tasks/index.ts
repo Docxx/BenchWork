@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { AlarmClock, ListChecks, ListTodo } from 'lucide-react';
 import { defineModule } from '@core/api';
+import { taskTools } from './assistant';
 import { Reminders } from './reminders';
 import { RemindersWidget } from './RemindersWidget';
 import { datesFor, scheduleOf, SOURCE, taskByKey } from './schedule';
@@ -29,6 +30,8 @@ export default defineModule({
     ctx.onDispose(() => {
       reminders.stop();
     });
+    // What Morgan can look up; harmless while the AI module is off.
+    for (const tool of taskTools(store)) ctx.assistant.register(tool);
 
     ctx.views.registerPageView({
       id: VIEW,

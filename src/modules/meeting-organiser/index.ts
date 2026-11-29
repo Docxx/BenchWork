@@ -2,9 +2,15 @@ import { createElement } from 'react';
 import { Users } from 'lucide-react';
 import { defineModule } from '@core/api';
 import { loadEntries, text } from '../research/api';
+import { actionsAction, meetingTools, prepareAction } from './assistant';
 import { MeetingsView } from './MeetingsView';
 export default defineModule({
   activate(ctx) {
+    // Morgan's tools and options; hidden and harmless while the AI module is off.
+    for (const tool of meetingTools(ctx)) ctx.assistant.register(tool);
+    ctx.assistant.action(prepareAction(ctx));
+    ctx.assistant.action(actionsAction(ctx, 'meeting'));
+    ctx.assistant.action(actionsAction(ctx, 'page'));
     ctx.views.registerPageView({
       id: 'meeting-organiser.view',
       title: 'Meeting Organiser',

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { ModuleContext } from '@core/api';
+import { AssistantActions, type ModuleContext } from '@core/api';
 import { RecordsView, today, type Entry, type RecordSpec } from '../research/api';
 import { exportActions, prepareAgenda } from './meetings';
 export const MEETING: RecordSpec = {
@@ -86,6 +86,7 @@ function MeetingActions({
           Create follow-up tasks
         </button>
       </div>
+      <AssistantActions ctx={ctx} where="meeting" target={{ path: entry.path }} />
       <p className="hint">
         Follow-ups go to the chosen page, or today’s daily page if none is chosen. They appear in
         Tasks when it is enabled.

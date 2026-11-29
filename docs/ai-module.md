@@ -148,6 +148,23 @@ Built in phase three step three:
   without reading anything.
 - A map whose arrows form a loop still gives its whole tree.
 
+Built in phase three step four:
+
+- Tools: **Tasks** (open, overdue, done or all, by words or person, with due dates, who and
+  page; done tasks carry no date they were done) from Tasks, and **Meetings** (newest first,
+  by person or words) and **a meeting in full** from Meeting Organiser.
+- **Prepare for this meeting** on a meeting record: Morgan is given this meeting and the last
+  one before it (sharing someone if there is one, else the latest), and uses the tools to find
+  what changed since: runs, notes, papers, tasks done and overdue, and whether last time's
+  follow-ups were done. It suggests a draft agenda as plain lines with `[[note]]` links;
+  **Add to the agenda** puts it after any agenda already there.
+- **Pull out the actions** on a meeting record, and on any page (both from Meeting
+  Organiser). Morgan lists the actions agreed, each with who and a date only if the notes say
+  so; the person ticks which to keep. From a meeting, **Add as follow-up tasks** writes them
+  as tasks (`@person`, `📅 date`, with an id so they are never added twice) on the meeting's
+  follow-up page, or today's daily page, and adds them to its follow-ups. From a page, **Add
+  as tasks on this page** puts them under an "Actions" heading. Either way Tasks shows them.
+
 ### Biology-aware features
 
 Four features that know about flies and about a PhD. The genetics and gene data come from
@@ -310,7 +327,7 @@ Built in phase two step four:
 
 "Work out a cross" uses Fly room's own genetics with its markers and balancers, so Morgan
 reports the same progeny, shares and deaths as the cross planner, rather than working them out
-itself. Tasks and Meetings tools wait for phase three.
+itself. Tasks and Meetings tools came in phase three step four.
 
 ### Morgan actions in other modules
 
@@ -376,8 +393,8 @@ Built in phase two step four, besides handwriting and papers to maps: Summarise 
 What do my notes say about this? on the PDF reader (from References); Check this cross on a
 cross and Which stocks do I need? on a line plan (Fly room); What went differently last time?
 on a run (Protocol Runner); and Suggest branches from my notes on a map with one card chosen,
-whose branches come back as suggested cards linking to their notes. Page summary and Meetings
-options are still to come.
+whose branches come back as suggested cards linking to their notes. Page and Meetings options
+came in phase three.
 
 #### Handwriting to lab note
 

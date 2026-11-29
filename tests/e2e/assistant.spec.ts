@@ -216,6 +216,8 @@ test('turns handwriting into a lab note on that day’s page', async ({ page }) 
     )
     .toBe(true);
 
+  // The options are drawn as the pointer comes in, so leave first: it is inside after drawing.
+  await page.mouse.move(0, 0);
   await page.locator('.ink-embed').hover();
   await page.getByRole('button', { name: 'Make a lab note' }).click();
 
@@ -744,4 +746,80 @@ test('makes an outline page from a mind map, linked on the map', async ({ page }
       return map.items.some((i) => i.kind === 'page' && i.path === 'Lab/Toll outline.md');
     })
     .toBe(true);
+});
+
+test('pulls the actions out of a meeting into follow-up tasks, only those ticked', async ({
+  page,
+}) => {
+  const actions = {
+    items: [
+      { task: 'Order balancers', person: 'Sam', due: '2026-11-20' },
+      { task: 'Repeat the stain', person: 'Ray', due: '' },
+    ],
+  };
+  await page.route('https://api.anthropic.com/**', async (route: Route) => {
+    if (route.request().method() === 'OPTIONS') {
+      await route.fulfill({ status: 204, headers: CORS });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      headers: { ...CORS, 'content-type': 'text/event-stream' },
+      body: sse([{ tool: 'give_answer', id: 'toolu_1', input: actions }]),
+    });
+  });
+
+  await page.goto('/');
+  await page.evaluate(async () => {
+    const memory = window.__benchworkMemory;
+    if (!memory) throw new Error('Use the memory platform');
+    memory.addFolder('C:/Vault', {
+      '.benchwork/config.json': JSON.stringify({
+        version: 1,
+        modules: Object.fromEntries(
+          ['ai', 'research', 'meeting-organiser', 'tasks'].map((id) => [id, { enabled: true }]),
+        ),
+      }),
+      'Lab/Follow-ups.md': '# Follow-ups\n',
+      'Research/Meetings/Sam.meeting.yaml': [
+        'id: meeting-sam',
+        'date: 2026-11-16',
+        'participants: Sam, Ray',
+        'status: held',
+        'notes: Sam will order the balancers by Friday. Ray to repeat the stain.',
+        "taskTarget: '[[Lab/Follow-ups.md]]'",
+        '',
+      ].join('\n'),
+    });
+    await memory.secureWrite('ai.api-key', JSON.stringify('sk-ant-e2e'));
+    memory.queuePick('C:/Vault');
+  });
+  await page.getByRole('button', { name: 'Open vault', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Vault' })
+    .getByRole('button', { name: 'Meeting Organiser', exact: true })
+    .click();
+  await page
+    .locator('.workflow-list-item')
+    .filter({ has: page.locator('strong', { hasText: 'Sam' }) })
+    .first()
+    .click();
+
+  await page.locator('.assistant-action').first().waitFor();
+  const direct = page.getByRole('button', { name: 'Pull out the actions' });
+  if (await direct.isVisible()) await direct.click();
+  else {
+    await page.getByRole('button', { name: /More from Morgan/ }).click();
+    await page.getByRole('menuitem', { name: 'Pull out the actions' }).click();
+  }
+
+  const suggestion = page.getByRole('region', { name: 'Suggestion' });
+  await suggestion.getByRole('checkbox', { name: /Repeat the stain/ }).uncheck();
+  await suggestion.getByRole('button', { name: 'Add as follow-up tasks' }).click();
+  await expect(suggestion.getByText(/Done: Add as follow-up tasks/)).toBeVisible();
+
+  const files = await page.evaluate(() => window.__benchworkMemory?.snapshot() ?? {});
+  expect(files['Lab/Follow-ups.md']).toMatch(/- \[ \] Order balancers @Sam 🆔 \S+ 📅 2026-11-20/u);
+  expect(files['Lab/Follow-ups.md']).not.toContain('Repeat the stain');
+  expect(files['Research/Meetings/Sam.meeting.yaml']).toContain('Order balancers');
 });
