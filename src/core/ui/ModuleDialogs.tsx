@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { TextPrompt } from '../state/appStore';
+import type { ChoicePrompt, TextPrompt } from '../state/appStore';
 import { useApp } from './AppStoreContext';
 
 /** A module's question, such as the name for a new project. */
@@ -57,6 +57,88 @@ function PromptForm({ prompt }: { prompt: TextPrompt }) {
         </button>
       </div>
     </form>
+  );
+}
+
+/** A module asking the person to choose, such as which paper to add to a map. */
+export function ChoicePromptDialog() {
+  const prompt = useApp((s) => s.choicePrompt);
+  if (prompt === null) return null;
+  return <ChoiceForm key={prompt.title} prompt={prompt} />;
+}
+
+function ChoiceForm({ prompt }: { prompt: ChoicePrompt }) {
+  const answer = useApp((s) => s.answerChoice);
+  const [filter, setFilter] = useState('');
+  const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = prompt.options.filter((o) => {
+    const text = `${o.label} ${o.hint ?? ''}`.toLowerCase();
+    return words.every((w) => text.includes(w));
+  });
+  return (
+    <div
+      className="floating-dialog confirm choice-dialog"
+      role="dialog"
+      aria-label={prompt.title}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          answer(null);
+        }
+      }}
+    >
+      <h2 className="dialog-title">{prompt.title}</h2>
+      <label className="field">
+        <span className="label">{prompt.label}</span>
+        <input
+          // The question was asked on purpose, so it takes focus.
+          autoFocus
+          value={filter}
+          placeholder="Type to narrow the list"
+          onChange={(e) => {
+            setFilter(e.target.value);
+          }}
+          onKeyDown={(e) => {
+            const first = shown[0];
+            if (e.key === 'Enter' && first) {
+              e.preventDefault();
+              answer(first.value);
+            }
+          }}
+        />
+      </label>
+      {shown.length === 0 ? (
+        <p className="hint">Nothing matches.</p>
+      ) : (
+        <ul className="choice-list" aria-label={prompt.label}>
+          {shown.slice(0, 50).map((o) => (
+            <li key={o.value}>
+              <button
+                type="button"
+                className="quiet"
+                onClick={() => {
+                  answer(o.value);
+                }}
+              >
+                <span>{o.label}</span>
+                {o.hint !== undefined && <span className="hint">{o.hint}</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="actions">
+        <button
+          type="button"
+          className="quiet"
+          onClick={() => {
+            answer(null);
+          }}
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
   );
 }
 

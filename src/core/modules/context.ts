@@ -662,6 +662,7 @@ export function createModuleContext(
       pageProperties: (path) => app().pageProperties(path),
       setPageProperties: (path, changes) => app().setPageProperties(path, changes),
       askText: (options) => app().askText(options),
+      choose: (options) => app().choose(options),
       askToRecycle: (options) => app().askToRecycle(options),
       notify: (message) => {
         app().notify(message);

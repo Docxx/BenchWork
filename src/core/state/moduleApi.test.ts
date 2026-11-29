@@ -122,6 +122,26 @@ describe('module page types and commands in the app', () => {
     expect(await cancelled).toBeNull();
   });
 
+  it('asks the person to choose from a list, and hands back what they chose', async () => {
+    const { state, ctx } = await openVault();
+    const options = [
+      { value: 'Papers/Drs.pdf', label: 'Drs', hint: 'Papers' },
+      { value: 'Papers/Imd.pdf', label: 'Imd' },
+    ];
+    const asked = ctx.app.choose({ title: 'Add a paper', label: 'Paper', options });
+    expect(state().choicePrompt).toEqual({ title: 'Add a paper', label: 'Paper', options });
+    state().answerChoice('Papers/Imd.pdf');
+    expect(await asked).toBe('Papers/Imd.pdf');
+    expect(state().choicePrompt).toBeNull();
+
+    // A second question cancels the first.
+    const first = ctx.app.choose({ title: 'One', label: 'Paper', options });
+    const second = ctx.app.choose({ title: 'Two', label: 'Paper', options });
+    expect(await first).toBeNull();
+    state().answerChoice(null);
+    expect(await second).toBeNull();
+  });
+
   it('moves a file to the Recycle Bin only after the person says yes', async () => {
     const { state, ctx, platform } = await openVault();
     const path = 'LPS model/Data/day7.dataset.yaml';

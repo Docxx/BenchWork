@@ -164,6 +164,7 @@ export async function runAssistantAction(
   if (!handler) throw new Error('Switch on the AI module to use this.');
   if (!action) throw new Error('That action is no longer available.');
   const request = await action.ask(target);
+  if (request === null) return;
   await handler.run({ ...request, label: action.label, edit });
 }
 

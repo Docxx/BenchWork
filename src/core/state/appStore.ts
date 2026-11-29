@@ -33,7 +33,7 @@ export type { AddedFile, AttachChoice, AttachQuestion } from './attachmentsSlice
 export type { DayNeighbours } from './dailySlice';
 export { GUIDE_STEPS, type GuideStep } from './guideSlice';
 export type { Backlink } from './linksSlice';
-export type { PendingModuleChange, TextPrompt } from './modulesSlice';
+export type { ChoicePrompt, PendingModuleChange, TextPrompt } from './modulesSlice';
 export type { SearchResult } from './searchSlice';
 export { LINK_THRESHOLD_RANGE, type View } from './settingsSlice';
 export type { PickMode, VaultStatus } from './vaultSlice';

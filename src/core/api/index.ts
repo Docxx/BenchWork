@@ -395,6 +395,14 @@ export interface VaultItem {
   changed: number | null;
 }
 
+/** One thing to choose from in `ModuleApp.choose`. */
+export interface ChoiceOption {
+  value: string;
+  label: string;
+  /** A little more, such as the folder it is in. */
+  hint?: string;
+}
+
 export interface VaultGraph {
   nodes: { id: string; path: string; title: string; kind: 'note' | 'document'; tags: string[] }[];
   edges: { source: string; target: string }[];
@@ -463,6 +471,15 @@ export interface ModuleApp {
   setPageProperties(path: string, changes: Record<string, unknown>): Promise<void>;
   /** Asks the user for a line of text, such as a name. Null if cancelled. */
   askText(options: { title: string; label: string; initial?: string }): Promise<string | null>;
+  /**
+   * Asks the person to choose one of `options`, such as a paper or a map,
+   * with a box to narrow the list. Resolves to its value, or null if cancelled.
+   */
+  choose(options: {
+    title: string;
+    label: string;
+    options: readonly ChoiceOption[];
+  }): Promise<string | null>;
   /**
    * Asks the person, in BenchWork's own dialog, whether to move a file to the
    * Recycle Bin, and moves it if they say yes. Resolves to whether it went.
@@ -955,8 +972,11 @@ export interface AssistantActionSpec {
   where: string;
   /** Hidden for targets it does not suit. Shown for every target if left out. */
   shows?(target: AssistantTarget): boolean;
-  /** The question to ask, built when the action is chosen. */
-  ask(target: AssistantTarget): AssistantRequest | Promise<AssistantRequest>;
+  /**
+   * The question to ask, built when the action is chosen; null when the
+   * person cancels on the way, such as when choosing a paper.
+   */
+  ask(target: AssistantTarget): AssistantRequest | null | Promise<AssistantRequest | null>;
 }
 
 /** A request on its way to the module that answers it. */

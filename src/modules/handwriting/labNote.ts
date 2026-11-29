@@ -6,6 +6,7 @@
  */
 import type {
   AssistantActionSpec,
+  AssistantRequest,
   AssistantSuggestion,
   AssistantTarget,
   ModuleContext,
@@ -192,7 +193,9 @@ export function suggestion(
 }
 
 /** "Make a lab note" on drawings, and on strokes chosen with the lasso. */
-export function labNoteAction(ctx: ModuleContext): AssistantActionSpec {
+export function labNoteAction(
+  ctx: ModuleContext,
+): Omit<AssistantActionSpec, 'ask'> & { ask(target: AssistantTarget): Promise<AssistantRequest> } {
   return {
     id: LAB_NOTE_ACTION,
     label: 'Make a lab note',

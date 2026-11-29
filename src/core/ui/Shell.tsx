@@ -7,7 +7,12 @@ import { useApp, useAppStore } from './AppStoreContext';
 import { AttachDialog } from './AttachDialog';
 import { ConflictsView } from './ConflictsView';
 import { FirstRunGuide } from './FirstRunGuide';
-import { CommandList, RecyclePromptDialog, TextPromptDialog } from './ModuleDialogs';
+import {
+  ChoicePromptDialog,
+  CommandList,
+  RecyclePromptDialog,
+  TextPromptDialog,
+} from './ModuleDialogs';
 import { PackChooser } from './PackChooser';
 import { PageView } from './PageView';
 import { QuickCapture } from './QuickCapture';
@@ -186,6 +191,7 @@ export function Shell({ vault }: { vault: OpenVault }) {
       <QuickCapture />
       {guide !== null ? <FirstRunGuide /> : choosingPack && <PackChooser />}
       <TextPromptDialog />
+      <ChoicePromptDialog />
       <RecyclePromptDialog />
       <AttachDialog />
       <RecoveryKeyDialog />

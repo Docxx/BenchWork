@@ -1,4 +1,4 @@
-import type { CommandTarget } from '../api';
+import type { ChoiceOption, CommandTarget } from '../api';
 import type {
   CitationProvider,
   Command,
@@ -24,6 +24,13 @@ export interface PendingModuleChange {
   enable: boolean;
   /** Every module that would change, in the order they would change. */
   ids: string[];
+}
+
+/** A module asking the person to choose one of a list. */
+export interface ChoicePrompt {
+  title: string;
+  label: string;
+  options: readonly ChoiceOption[];
 }
 
 /** A question a module asked, waiting for the user's answer. */
@@ -71,6 +78,10 @@ export interface ModulesSlice {
   /** Shows a text prompt; resolves to the answer, or null if cancelled. */
   askText: (prompt: { title: string; label: string; initial?: string }) => Promise<string | null>;
   answerText: (answer: string | null) => void;
+  choicePrompt: ChoicePrompt | null;
+  /** Shows a list to choose from; resolves to the value chosen, or null if cancelled. */
+  askChoice: (prompt: ChoicePrompt) => Promise<string | null>;
+  answerChoice: (value: string | null) => void;
   /** A module asking to move a file to the Recycle Bin, waiting for the person. */
   recyclePrompt: { path: string; name: string } | null;
   askToRecycle: (options: { path: string; name: string }) => Promise<boolean>;
@@ -103,6 +114,7 @@ export interface ModulesSlice {
 export function createModulesSlice(ctx: StoreContext): ModulesSlice {
   const { registry, set, get } = ctx;
   let answer: ((value: string | null) => void) | null = null;
+  let choiceAnswer: ((value: string | null) => void) | null = null;
   let recycleAnswer: ((yes: boolean) => void) | null = null;
 
   async function applyModuleChange(enable: boolean, ids: readonly string[]): Promise<void> {
@@ -135,6 +147,7 @@ export function createModulesSlice(ctx: StoreContext): ModulesSlice {
         pendingModuleChange: null,
         moduleNotice: null,
         textPrompt: null,
+        choicePrompt: null,
         recyclePrompt: null,
         choosingPack: false,
       });
@@ -195,6 +208,23 @@ export function createModulesSlice(ctx: StoreContext): ModulesSlice {
       void get()
         .recycleItem(prompt.path)
         .then((done) => resolve?.(done));
+    },
+
+    choicePrompt: null,
+
+    askChoice: (prompt) => {
+      choiceAnswer?.(null);
+      set({ choicePrompt: { ...prompt, options: [...prompt.options] } });
+      return new Promise((resolve) => {
+        choiceAnswer = resolve;
+      });
+    },
+
+    answerChoice: (value) => {
+      const resolve = choiceAnswer;
+      choiceAnswer = null;
+      set({ choicePrompt: null });
+      resolve?.(value);
     },
 
     answerText: (value) => {
