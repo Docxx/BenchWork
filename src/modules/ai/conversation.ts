@@ -6,12 +6,15 @@
  */
 import type {
   BetaContentBlock,
+  BetaContentBlockParam,
   BetaMessage,
   BetaMessageParam,
+  BetaTool,
   BetaToolResultBlockParam,
   MessageCreateParamsStreaming,
 } from '@anthropic-ai/sdk/resources/beta/messages/messages';
-import type { ModuleContext } from '@core/api';
+import type { AssistantAttachment, AssistantRequest, AssistantRun, ModuleContext } from '@core/api';
+import { attachmentBlocks } from './attachments';
 import { CITATION, citedIds, SourceBook, type Source } from './sources';
 import {
   CONVERSATIONS_FOLDER,
@@ -46,8 +49,25 @@ How to work:
 
 Style: UK English. Plain, short paragraphs, and simple lists starting with "- " where they help. No headings, no tables, no em dashes. Keep answers as short as the question allows.`;
 
+/** The tool an action's structured answer comes back through. */
+export const ANSWER_TOOL = 'give_answer';
+
+/** What an action adds to a question. */
+export interface AskExtras {
+  /** Shown as the question's heading, such as "Make a lab note". */
+  label?: string;
+  attach?: readonly AssistantAttachment[];
+  answer?: AssistantRequest['answer'];
+}
+
 export interface Turn {
   question: string;
+  /** The action that asked, if one did. */
+  label: string | null;
+  /** Titles of the pictures and PDFs sent with the question. */
+  attached: string[];
+  /** The answer went to the module that asked, to show as a suggestion. */
+  handed: boolean;
   /** The answer so far; the final answer once `done`. */
   answer: string;
   /** What the tools are doing, newest last, while the answer is worked out. */
@@ -61,6 +81,8 @@ export interface ConversationState {
   busy: boolean;
   /** The page the conversation is saved in, once it has one. */
   page: string | null;
+  /** An action's question waiting for the person to change and send it. */
+  draft: (AskExtras & { question: string }) | null;
 }
 
 function textOf(content: readonly BetaContentBlock[]): string {
@@ -87,7 +109,7 @@ export function titleFrom(question: string): string {
 }
 
 export class Conversation {
-  private state: ConversationState = { turns: [], busy: false, page: null };
+  private state: ConversationState = { turns: [], busy: false, page: null, draft: null };
   private readonly listeners = new Set<() => void>();
   private history: BetaMessageParam[] = [];
   private book = new SourceBook();
@@ -129,7 +151,7 @@ export class Conversation {
     this.abort?.abort();
     this.history = [];
     this.book = new SourceBook();
-    this.set({ turns: [], busy: false, page: null });
+    this.set({ turns: [], busy: false, page: null, draft: null });
   }
 
   stop(): void {
@@ -137,17 +159,53 @@ export class Conversation {
   }
 
   /**
+   * An action's question: a fresh conversation, asked straight away, or
+   * waiting in the box when the person wants to change it first.
+   */
+  start(request: AssistantRun): void {
+    if (this.state.busy) {
+      throw new Error('Morgan is still answering. Wait or stop it, then try again.');
+    }
+    if (this.state.turns.length > 0 || this.state.draft !== null) this.reset();
+    const extras: AskExtras = {
+      label: request.label,
+      ...(request.attach ? { attach: request.attach } : {}),
+      ...(request.answer ? { answer: request.answer } : {}),
+    };
+    if (request.edit) {
+      this.set({ draft: { ...extras, question: request.question } });
+      return;
+    }
+    void this.ask(request.question, null, extras);
+  }
+
+  /** Puts away an action's waiting question. */
+  dropDraft(): void {
+    this.set({ draft: null });
+  }
+
+  /**
    * Asks a question. `page` is the page open beside the panel, mentioned to
    * the model so a question about "this page" can be answered.
    */
-  async ask(question: string, page: string | null): Promise<void> {
+  async ask(question: string, page: string | null, extras: AskExtras = {}): Promise<void> {
     const asked = question.trim();
     if (asked === '' || this.state.busy) return;
     this.set({
       busy: true,
+      draft: null,
       turns: [
         ...this.state.turns,
-        { question: asked, answer: '', steps: [], error: null, done: false },
+        {
+          question: asked,
+          label: extras.label ?? null,
+          attached: (extras.attach ?? []).map((a) => a.title),
+          handed: false,
+          answer: '',
+          steps: [],
+          error: null,
+          done: false,
+        },
       ],
     });
     const before = this.history.length;
@@ -169,9 +227,26 @@ export class Conversation {
       if (page !== null && readable(page, settings)) {
         opening.push(`The page open beside this conversation is "${page}".`);
       }
-      this.history.push({ role: 'user', content: `${opening.join(' ')}\n\n${asked}` });
-      const answer = await this.run(settings, this.send(key), abort.signal);
-      this.updateTurn({ answer, done: true });
+      const { blocks, lines } = await attachmentBlocks(
+        this.ctx,
+        extras.attach ?? [],
+        settings,
+        this.book,
+      );
+      if (lines.length > 0) opening.push(`\n\nSent with this question:\n${lines.join('\n')}`);
+      if (extras.answer) {
+        opening.push(
+          `\n\nWhen you have ${extras.answer.describe}, give it by calling the ${ANSWER_TOOL} tool once. Do not also write it out as text: a short note on anything the person should check is enough.`,
+        );
+      }
+      this.pushUser([...blocks, { type: 'text', text: `${opening.join(' ')}\n\n${asked}` }]);
+      const { text, handed } = await this.run(
+        settings,
+        this.send(key),
+        abort.signal,
+        extras.answer,
+      );
+      this.updateTurn({ answer: text, handed, done: true });
       await this.save(settings);
     } catch (err) {
       // Leave the history as it was before this question, so the next one
@@ -189,9 +264,33 @@ export class Conversation {
     }
   }
 
-  private async run(settings: AiSettings, send: Send, signal: AbortSignal): Promise<string> {
+  /** Adds to the person's side of the history, joining a turn that ended with tool results. */
+  private pushUser(content: BetaContentBlockParam[]): void {
+    const last = this.history.at(-1);
+    if (last?.role === 'user' && Array.isArray(last.content)) {
+      last.content = [...last.content, ...content];
+      return;
+    }
+    this.history.push({ role: 'user', content });
+  }
+
+  private async run(
+    settings: AiSettings,
+    send: Send,
+    signal: AbortSignal,
+    wanted?: AssistantRequest['answer'],
+  ): Promise<{ text: string; handed: boolean }> {
     const tools = buildTools(this.ctx, settings, this.book);
-    const definitions = [...tools.values()].map((t) => t.definition);
+    const definitions: BetaTool[] = [...tools.values()].map((t) => t.definition);
+    if (wanted) {
+      definitions.push({
+        name: ANSWER_TOOL,
+        description: `Gives ${wanted.describe} to BenchWork, which shows it to the person as a suggestion they accept or not. Call it once, when the answer is complete.`,
+        input_schema: wanted.schema as BetaTool['input_schema'],
+        strict: true,
+      });
+    }
+    let reminded = false;
     for (let step = 0; step < MAX_STEPS; step += 1) {
       let streamed = '';
       const message = await send(
@@ -216,15 +315,25 @@ export class Conversation {
       if (message.stop_reason === 'refusal') {
         throw new Error('The model declined to answer that question.');
       }
+      if (message.stop_reason === 'max_tokens') {
+        if (wanted) throw new Error('The answer was too long and was cut short.');
+        return { text: `${textOf(message.content)}\n\n(The answer was cut short.)`, handed: false };
+      }
       if (message.stop_reason !== 'tool_use') {
-        if (message.stop_reason === 'max_tokens') {
-          return `${textOf(message.content)}\n\n(The answer was cut short.)`;
-        }
-        return textOf(message.content);
+        if (!wanted) return { text: textOf(message.content), handed: false };
+        // An action needs its answer through the tool: ask once more.
+        if (reminded) throw new Error('Morgan did not give an answer in the form needed.');
+        reminded = true;
+        this.pushUser([
+          { type: 'text', text: `Please give the answer by calling the ${ANSWER_TOOL} tool.` },
+        ]);
+        continue;
       }
 
       const calls = message.content.flatMap((b) => (b.type === 'tool_use' ? [b] : []));
+      const note = textOf(message.content);
       this.updateTurn({ answer: '' });
+      const given: { input?: unknown; done: boolean } = { done: false };
       const results = await Promise.all(
         calls.map(async (call): Promise<BetaToolResultBlockParam> => {
           const tool = tools.get(call.name);
@@ -232,6 +341,11 @@ export class Conversation {
             call.input !== null && typeof call.input === 'object'
               ? (call.input as Record<string, unknown>)
               : {};
+          if (wanted && call.name === ANSWER_TOOL) {
+            given.input = call.input;
+            given.done = true;
+            return { type: 'tool_result', tool_use_id: call.id, content: 'Shown to the person.' };
+          }
           if (!tool) {
             return {
               type: 'tool_result',
@@ -258,6 +372,10 @@ export class Conversation {
       );
       if (signal.aborted) throw new Error('Stopped.');
       this.history.push({ role: 'user', content: results });
+      if (given.done && wanted) {
+        await wanted.use(given.input);
+        return { text: note, handed: true };
+      }
     }
     throw new Error('Morgan took too many steps without answering. Try a narrower question.');
   }
@@ -289,8 +407,13 @@ export class Conversation {
       `A conversation with Morgan (${MODELS[settings.model].label.split(':')[0] ?? settings.model}), ${today(this.now())}.`,
     ];
     for (const turn of turns) {
-      blocks.push('', '## Question', '', turn.question, '', '## Answer', '');
-      blocks.push(await this.linked(turn.answer));
+      blocks.push('', `## ${turn.label ?? 'Question'}`, '', turn.question);
+      if (turn.attached.length > 0) blocks.push('', `Sent with it: ${turn.attached.join(', ')}.`);
+      blocks.push('', '## Answer', '');
+      const answer = turn.handed
+        ? `${turn.answer}\n\n(The answer was shown as a suggestion where it was asked for.)`.trim()
+        : turn.answer;
+      blocks.push(await this.linked(answer));
       const cited = citedIds(turn.answer)
         .map((id) => this.book.get(id))
         .filter((s): s is Source => s !== undefined);

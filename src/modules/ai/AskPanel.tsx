@@ -110,7 +110,11 @@ function TurnView({
   const working = busy && !turn.done;
   return (
     <article className="ai-turn">
+      {turn.label !== null && <p className="ai-label">{turn.label}</p>}
       <p className="ai-question">{turn.question}</p>
+      {turn.attached.length > 0 && (
+        <p className="hint ai-attached">Sent with it: {turn.attached.join(', ')}</p>
+      )}
       {working && turn.answer === '' && (
         <p className="ai-step" role="status">
           {turn.steps.at(-1) ?? 'Thinking…'}
@@ -122,7 +126,12 @@ function TurnView({
           {turn.error}
         </p>
       )}
-      {turn.done && turn.error === null && (
+      {turn.done && turn.error === null && turn.handed && (
+        <p className="hint" role="status">
+          The answer is ready as a suggestion where you asked for it.
+        </p>
+      )}
+      {turn.done && turn.error === null && !turn.handed && (
         <>
           {cited.length > 0 && (
             <ol className="ai-sources" aria-label="Sources">
@@ -172,6 +181,13 @@ export function AskPanel({
 }) {
   const state = useSyncExternalStore(conversation.subscribe, conversation.snapshot);
   const [question, setQuestion] = useState('');
+  const draft = state.draft;
+  // An action's question to change before sending lands in the box.
+  const [seenDraft, setSeenDraft] = useState(draft);
+  if (draft !== seenDraft) {
+    setSeenDraft(draft);
+    if (draft !== null) setQuestion(draft.question);
+  }
   const [aboutPage, setAboutPage] = useState(true);
   const book = conversation.sources();
 
@@ -182,6 +198,10 @@ export function AskPanel({
     const text = question.trim();
     if (text === '' || state.busy) return;
     setQuestion('');
+    if (draft !== null) {
+      void conversation.ask(text, null, draft);
+      return;
+    }
     void conversation.ask(text, aboutPage ? page : null);
   };
 
@@ -230,8 +250,27 @@ export function AskPanel({
             }
           }}
         />
+        {draft !== null && (
+          <p className="hint ai-draft">
+            {draft.label}
+            {draft.attach && draft.attach.length > 0
+              ? `, with ${draft.attach.map((a) => a.title).join(', ')}`
+              : ''}
+            . Change the question if you like, then ask.{' '}
+            <button
+              type="button"
+              className="link"
+              onClick={() => {
+                conversation.dropDraft();
+                setQuestion('');
+              }}
+            >
+              Cancel
+            </button>
+          </p>
+        )}
         <div className="ai-ask-row">
-          {page !== null && (
+          {page !== null && draft === null && (
             <label className="ai-about">
               <input
                 type="checkbox"

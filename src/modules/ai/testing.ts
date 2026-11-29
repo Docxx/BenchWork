@@ -46,6 +46,12 @@ export function fakeVault(
         const text = vault.get(path);
         return text === undefined ? Promise.reject(new Error('missing')) : Promise.resolve(text);
       },
+      readBytes: (path: string) => {
+        const text = vault.get(path);
+        return text === undefined
+          ? Promise.reject(new Error('missing'))
+          : Promise.resolve(new TextEncoder().encode(text));
+      },
       writeText: (path: string, text: string) => {
         vault.set(path, text);
         return Promise.resolve();

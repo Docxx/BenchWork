@@ -108,3 +108,29 @@ it('saves a key, a model, a limit and private folders', async () => {
   await screen.findByRole('button', { name: 'Save key' });
   expect(await store.key()).toBeNull();
 });
+
+it("puts an action's question in the box to change before it is sent", async () => {
+  const vault = fakeVault({});
+  const store = new SettingsStore(vault.ctx);
+  await store.setKey('sk-ant-test');
+  const model = scripted([reply([{ type: 'text', text: 'Short summary.' }])]);
+  const conversation = new Conversation(vault.ctx, store, model.send, NOW);
+  render(<AskPanel ctx={vault.ctx} conversation={conversation} page="Lab/Plan.md" />);
+
+  act(() => {
+    conversation.start({ question: 'Summarise this.', label: 'Summarise', edit: true });
+  });
+  const box = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Question' });
+  expect(box.value).toBe('Summarise this.');
+  expect(screen.getByText(/Change the question if you like/)).toBeTruthy();
+  expect(screen.queryByRole('checkbox', { name: 'About this page' })).toBeNull();
+
+  fireEvent.change(box, { target: { value: 'Summarise this in one line.' } });
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
+    await Promise.resolve();
+  });
+  expect(await screen.findByText('Short summary.')).toBeTruthy();
+  expect(screen.getByText('Summarise', { selector: '.ai-label' })).toBeTruthy();
+  expect(JSON.stringify(model.requests[0]?.messages)).toContain('in one line');
+});

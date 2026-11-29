@@ -266,3 +266,136 @@ describe('a conversation', () => {
     expect(titleFrom('word '.repeat(30)).length).toBeLessThanOrEqual(60);
   });
 });
+
+describe('actions from other modules', () => {
+  const picture = {
+    kind: 'image' as const,
+    title: 'Handwriting',
+    path: 'Lab/attachments/Ink 1.ink.json',
+    mediaType: 'image/png' as const,
+    data: 'iVBORw0KGgo=',
+  };
+  const schema = {
+    type: 'object',
+    properties: { note: { type: 'string' } },
+    required: ['note'],
+    additionalProperties: false,
+  };
+
+  async function settle(chat: Conversation) {
+    await vi.waitFor(() => {
+      expect(chat.snapshot().busy).toBe(false);
+    });
+  }
+
+  it('sends a picture, and hands the answer to the module that asked', async () => {
+    const vault = fakeVault({});
+    const model = scripted([
+      reply([
+        { type: 'text', text: 'One word was hard to read.' },
+        { type: 'tool_use', id: 't1', name: 'give_answer', input: { note: '## Bench notes' } },
+      ]),
+    ]);
+    const chat = new Conversation(vault.ctx, await withKey(vault), model.send, NOW);
+    const use = vi.fn();
+    chat.start({
+      question: 'Turn this into a lab note.',
+      label: 'Make a lab note',
+      edit: false,
+      attach: [picture],
+      answer: { describe: 'the lab note', schema, use },
+    });
+    await settle(chat);
+
+    expect(use).toHaveBeenCalledWith({ note: '## Bench notes' });
+    expect(chat.snapshot().turns[0]).toMatchObject({
+      label: 'Make a lab note',
+      attached: ['Handwriting'],
+      handed: true,
+      answer: 'One word was hard to read.',
+      error: null,
+    });
+    const sent = model.requests[0];
+    const content = sent?.messages[0]?.content as { type: string; text?: string }[];
+    expect(content[0]).toMatchObject({ type: 'image', source: { media_type: 'image/png' } });
+    expect(content.at(-1)?.text).toContain('[S1] Handwriting (picture, from Lab/attachments');
+    expect(sent?.tools?.find((t) => 'name' in t && t.name === 'give_answer')).toMatchObject({
+      strict: true,
+      input_schema: schema,
+    });
+    const saved = vault.files.get(chat.snapshot().page ?? '') ?? '';
+    expect(saved).toContain('## Make a lab note');
+    expect(saved).toContain('Sent with it: Handwriting.');
+  });
+
+  it('asks once more when the model answers in text instead', async () => {
+    const vault = fakeVault({});
+    const model = scripted([
+      reply([{ type: 'text', text: 'Here is the note: ...' }]),
+      reply([{ type: 'tool_use', id: 't1', name: 'give_answer', input: { note: 'x' } }]),
+    ]);
+    const chat = new Conversation(vault.ctx, await withKey(vault), model.send, NOW);
+    const use = vi.fn();
+    chat.start({
+      question: 'Note?',
+      label: 'Make a lab note',
+      edit: false,
+      answer: { describe: 'the note', schema, use },
+    });
+    await settle(chat);
+    expect(JSON.stringify(model.requests[1]?.messages.at(-1))).toContain('give_answer tool');
+    expect(use).toHaveBeenCalledWith({ note: 'x' });
+  });
+
+  it('sends a PDF as a document, but never one in a private folder', async () => {
+    const vault = fakeVault({ 'Papers/Toll.pdf': '%PDF-1.7', 'Admin/Pay.pdf': '%PDF-1.7' });
+    const store = await withKey(vault);
+    await store.save({ ...(await store.load()), privateFolders: ['Admin'] });
+    const model = scripted([reply([{ type: 'text', text: 'It is about Toll [S1].' }])]);
+    const chat = new Conversation(vault.ctx, store, model.send, NOW);
+
+    chat.start({
+      question: 'Summarise.',
+      label: 'Summarise',
+      edit: false,
+      attach: [{ kind: 'pdf', title: 'Pay', path: 'Admin/Pay.pdf' }],
+    });
+    await settle(chat);
+    expect(chat.snapshot().turns[0]?.error).toContain('private');
+    expect(model.requests).toHaveLength(0);
+
+    chat.start({
+      question: 'Summarise.',
+      label: 'Summarise',
+      edit: false,
+      attach: [{ kind: 'pdf', title: 'Toll paper', path: 'Papers/Toll.pdf' }],
+    });
+    await settle(chat);
+    const content = model.requests[0]?.messages[0]?.content as { type: string }[];
+    expect(content[0]).toMatchObject({
+      type: 'document',
+      title: 'Toll paper',
+      source: { media_type: 'application/pdf', data: btoa('%PDF-1.7') },
+    });
+    expect(chat.sources().get('S1')?.path).toBe('Papers/Toll.pdf');
+  });
+
+  it('waits in the box when the person holds Shift, and will not start while busy', async () => {
+    const vault = fakeVault({});
+    const model = scripted([reply([{ type: 'text', text: 'Done.' }])]);
+    const chat = new Conversation(vault.ctx, await withKey(vault), model.send, NOW);
+    chat.start({ question: 'Summarise.', label: 'Summarise', edit: true, attach: [picture] });
+    expect(chat.snapshot().draft).toMatchObject({ question: 'Summarise.', label: 'Summarise' });
+    expect(model.requests).toHaveLength(0);
+
+    const draft = chat.snapshot().draft;
+    const asking = chat.ask('Summarise briefly.', null, draft ?? {});
+    expect(() => {
+      chat.start({ question: 'Again', label: 'Again', edit: false });
+    }).toThrow('still answering');
+    await asking;
+    expect(chat.snapshot().draft).toBeNull();
+    expect(JSON.stringify(model.requests[0]?.messages)).toContain('Summarise briefly.');
+    expect(chat.snapshot().turns[0]?.attached).toEqual(['Handwriting']);
+  });
+});

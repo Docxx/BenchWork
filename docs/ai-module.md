@@ -166,14 +166,29 @@ such as a "Summarise with Morgan" button, that appear only while Morgan is switc
 ```ts
 ctx.assistant.action({
   id: 'references.summarise',
-  label: 'Summarise with Morgan',
+  label: 'Summarise this paper',
   where: 'reference', // a named place the module already shows, such as a toolbar or menu
-  ask: (item) => ({
+  shows: (target) => target.path.endsWith('.pdf'),
+  ask: (target) => ({
     question: 'Summarise this paper: aims, methods, main findings and limits.',
-    attach: [item.path],
+    attach: [{ kind: 'pdf', title: 'The paper', path: target.path }],
   }),
 });
+
+// Where the place is drawn:
+<AssistantActions ctx={ctx} where="reference" target={{ path }} />;
 ```
+
+An action that wants an answer it shows itself, such as cards for a mind map, adds
+`answer: { describe, schema, use }`. Morgan is then given a `give_answer` tool with that JSON
+Schema (strict, so the answer always fits it), and `use` receives the answer. Forcing a tool
+call is not allowed on Opus 5.5, so Morgan is asked to use it, and reminded once if it writes
+the answer as text instead.
+
+Pictures (`kind: 'image'`, base64 PNG or JPEG, with the vault file they came from) and PDFs
+(`kind: 'pdf'`, read from the vault when the question is sent) can go with any action's
+question. Each one becomes a numbered source, so the answer can cite it. Nothing in a private
+or hidden folder is sent.
 
 How it works:
 
@@ -311,8 +326,18 @@ Built in phase one. The side panel needed no new slot: the assistant is a widget
 which already knows the open page. The app's content security policy also allows
 `https://api.anthropic.com`.
 
-Phase two adds `ctx.assistant.action` and the `<AssistantActions>` component for Morgan
-actions in other modules, plus a way for the core to open the Morgan panel with a question.
+Phase two step one added, as built:
+
+| Addition                                                    | What it does                                                           |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `ctx.assistant.action`, `actions`, `run`                    | Modules offer visible options; listed only while an assistant answers  |
+| `ctx.assistant.handle`, `name`, `subscribe`                 | The AI module answers actions' questions; core shows its name in menus |
+| `AssistantActions` component                                | One button, or a button and a menu; Shift to change the question first |
+| `ctx.views.showWidget`                                      | Opens a module's own widget tab, and the side panel it is in           |
+| Attachments and structured answers in `ctx.assistant` types | Pictures, PDFs, and `answer: { describe, schema, use }`                |
+
+The core never names the AI module: actions show while any module handles them, and the
+menu uses the name that module gives ("Morgan").
 
 ### Dependencies
 

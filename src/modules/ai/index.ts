@@ -23,6 +23,15 @@ export default defineModule({
       starts: { side: true },
       render: (page) => createElement(AskPanel, { ctx, conversation, page }),
     });
+    // Options in other modules, such as "Make a lab note", ask through here.
+    ctx.assistant.handle({
+      id: 'ai.actions',
+      name: 'Morgan',
+      run: async (request) => {
+        conversation.start(request);
+        await ctx.views.showWidget('ai.ask');
+      },
+    });
     ctx.views.registerSettingsPanel({
       id: 'ai.settings',
       render: () => createElement(SettingsPanel, { ctx, store }),

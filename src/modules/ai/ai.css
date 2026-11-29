@@ -157,3 +157,15 @@
   width: 5rem;
   margin-left: 0.2rem;
 }
+
+.ai-label {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.ai-attached,
+.ai-draft {
+  margin: 0.25rem 0 0;
+}
