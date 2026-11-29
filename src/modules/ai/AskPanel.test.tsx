@@ -134,3 +134,50 @@ it("puts an action's question in the box to change before it is sent", async () 
   expect(screen.getByText('Summarise', { selector: '.ai-label' })).toBeTruthy();
   expect(JSON.stringify(model.requests[0]?.messages)).toContain('in one line');
 });
+
+it('shows a suggestion with its choices, and offers to open where it went', async () => {
+  const vault = fakeVault({});
+  const store = new SettingsStore(vault.ctx);
+  await store.setKey('sk-ant-test');
+  const model = scripted([
+    reply([
+      { type: 'text', text: 'One word was hard to read.' },
+      { type: 'tool_use', id: 't1', name: 'give_answer', input: { note: 'x' } },
+    ]),
+  ]);
+  const conversation = new Conversation(vault.ctx, store, model.send, NOW);
+  const run = vi.fn(() => Promise.resolve('Daily/2026-11-28.md'));
+  render(<AskPanel ctx={vault.ctx} conversation={conversation} page={null} />);
+  act(() => {
+    conversation.start({
+      question: 'Make a note.',
+      label: 'Make a lab note',
+      edit: false,
+      answer: {
+        describe: 'the note',
+        schema: { type: 'object', properties: {}, additionalProperties: false },
+        use: () => ({
+          preview: '## Bench notes\n\nFlipped **Drs-GFP**.',
+          check: ['GFP?'],
+          choices: [
+            { label: 'Add to lab note', run },
+            { label: 'Add as a new page', run: () => Promise.resolve(null) },
+          ],
+        }),
+      },
+    });
+  });
+
+  const suggestion = await screen.findByRole('region', { name: 'Suggestion' });
+  expect(suggestion.textContent).toContain('Bench notes');
+  expect(screen.getByText('Drs-GFP').tagName).toBe('STRONG');
+  expect(screen.getByText('GFP?')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Add to lab note' }));
+  expect(await screen.findByText(/Done: Add to lab note/)).toBeTruthy();
+  expect(run).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Open it' }));
+  expect(vault.opened.at(-1)).toBe('Daily/2026-11-28.md');
+  // The saved conversation keeps the suggested note.
+  const saved = vault.files.get(conversation.snapshot().page ?? '') ?? '';
+  expect(saved).toContain('Flipped **Drs-GFP**.');
+});

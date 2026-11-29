@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
-import type { ModuleContext } from '@core/api';
+import type { AssistantSuggestion, ModuleContext } from '@core/api';
 import type { Conversation, Turn } from './conversation';
 import { citedIds, splitCitations, type Source, type SourceBook } from './sources';
 
@@ -70,6 +70,14 @@ function Answer({
     <div className="ai-answer">
       {blocks.map((block, i) => {
         const lines = block.split('\n');
+        const heading = /^#{1,6}\s+(.*)$/.exec(block.trim());
+        if (heading && lines.length === 1) {
+          return (
+            <p key={i} className="ai-heading">
+              {inline(heading[1] ?? '', String(i))}
+            </p>
+          );
+        }
         if (lines.every((l) => /^\s*[-*] /.test(l))) {
           return (
             <ul key={i}>
@@ -91,17 +99,102 @@ function Answer({
   );
 }
 
+/** A module's suggestion, such as a lab note, with its choices. */
+function SuggestionView({
+  suggestion,
+  book,
+  onOpen,
+  onOpenPage,
+}: {
+  suggestion: AssistantSuggestion;
+  book: SourceBook;
+  onOpen: (s: Source) => void;
+  onOpenPage: (path: string) => void;
+}) {
+  const [state, setState] = useState<
+    | { kind: 'waiting' }
+    | { kind: 'busy' }
+    | { kind: 'done'; label: string; page: string | null }
+    | { kind: 'failed'; message: string }
+  >({ kind: 'waiting' });
+  const choose = (choice: AssistantSuggestion['choices'][number]) => {
+    setState({ kind: 'busy' });
+    choice.run().then(
+      (page) => {
+        setState({ kind: 'done', label: choice.label, page });
+      },
+      (err: unknown) => {
+        setState({ kind: 'failed', message: err instanceof Error ? err.message : String(err) });
+      },
+    );
+  };
+  return (
+    <section className="ai-suggestion" aria-label="Suggestion">
+      <Answer text={suggestion.preview} book={book} onOpen={onOpen} />
+      {suggestion.check && suggestion.check.length > 0 && (
+        <div className="ai-check">
+          <p className="hint">Check these, as they were hard to read:</p>
+          <ul>
+            {suggestion.check.map((word, i) => (
+              <li key={i}>{word}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {state.kind === 'done' ? (
+        <p className="hint" role="status">
+          Done: {state.label}.{' '}
+          {state.page !== null && (
+            <button
+              type="button"
+              className="link"
+              onClick={() => {
+                if (state.page !== null) onOpenPage(state.page);
+              }}
+            >
+              Open it
+            </button>
+          )}
+        </p>
+      ) : (
+        <div className="ai-turn-actions">
+          {suggestion.choices.map((choice, i) => (
+            <button
+              key={choice.label}
+              type="button"
+              className={i === 0 ? undefined : 'quiet'}
+              disabled={state.kind === 'busy'}
+              onClick={() => {
+                choose(choice);
+              }}
+            >
+              {choice.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {state.kind === 'failed' && (
+        <p className="notice" role="alert">
+          {state.message}
+        </p>
+      )}
+    </section>
+  );
+}
+
 function TurnView({
   turn,
   busy,
   book,
   onOpen,
+  onOpenPage,
   onInsert,
 }: {
   turn: Turn;
   busy: boolean;
   book: SourceBook;
   onOpen: (s: Source) => void;
+  onOpenPage: (path: string) => void;
   onInsert: (text: string) => void;
 }) {
   const cited = citedIds(turn.answer)
@@ -126,7 +219,15 @@ function TurnView({
           {turn.error}
         </p>
       )}
-      {turn.done && turn.error === null && turn.handed && (
+      {turn.done && turn.error === null && turn.suggestion !== null && (
+        <SuggestionView
+          suggestion={turn.suggestion}
+          book={book}
+          onOpen={onOpen}
+          onOpenPage={onOpenPage}
+        />
+      )}
+      {turn.done && turn.error === null && turn.handed && turn.suggestion === null && (
         <p className="hint" role="status">
           The answer is ready as a suggestion where you asked for it.
         </p>
@@ -221,6 +322,9 @@ export function AskPanel({
               busy={state.busy}
               book={book}
               onOpen={open}
+              onOpenPage={(path) => {
+                void ctx.app.open(path);
+              }}
               onInsert={(text) => {
                 if (!ctx.app.insertText(text)) ctx.app.notify('Open a page to insert the answer.');
               }}

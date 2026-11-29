@@ -13,7 +13,13 @@ import type {
   BetaToolResultBlockParam,
   MessageCreateParamsStreaming,
 } from '@anthropic-ai/sdk/resources/beta/messages/messages';
-import type { AssistantAttachment, AssistantRequest, AssistantRun, ModuleContext } from '@core/api';
+import type {
+  AssistantAttachment,
+  AssistantRequest,
+  AssistantRun,
+  AssistantSuggestion,
+  ModuleContext,
+} from '@core/api';
 import { attachmentBlocks } from './attachments';
 import { CITATION, citedIds, SourceBook, type Source } from './sources';
 import {
@@ -68,6 +74,8 @@ export interface Turn {
   attached: string[];
   /** The answer went to the module that asked, to show as a suggestion. */
   handed: boolean;
+  /** What the module that asked would add, for the person to accept here. */
+  suggestion: AssistantSuggestion | null;
   /** The answer so far; the final answer once `done`. */
   answer: string;
   /** What the tools are doing, newest last, while the answer is worked out. */
@@ -201,6 +209,7 @@ export class Conversation {
           label: extras.label ?? null,
           attached: (extras.attach ?? []).map((a) => a.title),
           handed: false,
+          suggestion: null,
           answer: '',
           steps: [],
           error: null,
@@ -240,13 +249,13 @@ export class Conversation {
         );
       }
       this.pushUser([...blocks, { type: 'text', text: `${opening.join(' ')}\n\n${asked}` }]);
-      const { text, handed } = await this.run(
+      const { text, handed, suggestion } = await this.run(
         settings,
         this.send(key),
         abort.signal,
         extras.answer,
       );
-      this.updateTurn({ answer: text, handed, done: true });
+      this.updateTurn({ answer: text, handed, suggestion, done: true });
       await this.save(settings);
     } catch (err) {
       // Leave the history as it was before this question, so the next one
@@ -279,7 +288,7 @@ export class Conversation {
     send: Send,
     signal: AbortSignal,
     wanted?: AssistantRequest['answer'],
-  ): Promise<{ text: string; handed: boolean }> {
+  ): Promise<{ text: string; handed: boolean; suggestion: AssistantSuggestion | null }> {
     const tools = buildTools(this.ctx, settings, this.book);
     const definitions: BetaTool[] = [...tools.values()].map((t) => t.definition);
     if (wanted) {
@@ -317,10 +326,14 @@ export class Conversation {
       }
       if (message.stop_reason === 'max_tokens') {
         if (wanted) throw new Error('The answer was too long and was cut short.');
-        return { text: `${textOf(message.content)}\n\n(The answer was cut short.)`, handed: false };
+        return {
+          text: `${textOf(message.content)}\n\n(The answer was cut short.)`,
+          handed: false,
+          suggestion: null,
+        };
       }
       if (message.stop_reason !== 'tool_use') {
-        if (!wanted) return { text: textOf(message.content), handed: false };
+        if (!wanted) return { text: textOf(message.content), handed: false, suggestion: null };
         // An action needs its answer through the tool: ask once more.
         if (reminded) throw new Error('Morgan did not give an answer in the form needed.');
         reminded = true;
@@ -373,8 +386,8 @@ export class Conversation {
       if (signal.aborted) throw new Error('Stopped.');
       this.history.push({ role: 'user', content: results });
       if (given.done && wanted) {
-        await wanted.use(given.input);
-        return { text: note, handed: true };
+        const suggestion = (await wanted.use(given.input)) ?? null;
+        return { text: note, handed: true, suggestion };
       }
     }
     throw new Error('Morgan took too many steps without answering. Try a narrower question.');
@@ -391,7 +404,7 @@ export class Conversation {
       // freeName gives the file name only, not its folder.
       const name = await this.ctx.vault.freeName(
         CONVERSATIONS_FOLDER,
-        `${today(this.now())} ${titleFrom(first.question)}`,
+        `${today(this.now())} ${titleFrom(first.label ?? first.question)}`,
         '.md',
       );
       page = `${CONVERSATIONS_FOLDER}/${name}`;
@@ -402,7 +415,7 @@ export class Conversation {
       'tags: [morgan]',
       '---',
       '',
-      `# ${titleFrom(first.question)}`,
+      `# ${titleFrom(first.label ?? first.question)}`,
       '',
       `A conversation with Morgan (${MODELS[settings.model].label.split(':')[0] ?? settings.model}), ${today(this.now())}.`,
     ];
@@ -410,9 +423,11 @@ export class Conversation {
       blocks.push('', `## ${turn.label ?? 'Question'}`, '', turn.question);
       if (turn.attached.length > 0) blocks.push('', `Sent with it: ${turn.attached.join(', ')}.`);
       blocks.push('', '## Answer', '');
-      const answer = turn.handed
-        ? `${turn.answer}\n\n(The answer was shown as a suggestion where it was asked for.)`.trim()
-        : turn.answer;
+      const answer = turn.suggestion
+        ? `${turn.answer}\n\n${turn.suggestion.preview}`.trim()
+        : turn.handed
+          ? `${turn.answer}\n\n(The answer was shown as a suggestion where it was asked for.)`.trim()
+          : turn.answer;
       blocks.push(await this.linked(answer));
       const cited = citedIds(turn.answer)
         .map((id) => this.book.get(id))

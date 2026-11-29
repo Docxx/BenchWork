@@ -169,3 +169,21 @@
 .ai-draft {
   margin: 0.25rem 0 0;
 }
+
+.ai-heading {
+  margin: 0.75rem 0 0.25rem;
+  font-weight: 600;
+}
+
+.ai-suggestion {
+  margin-top: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.ai-check ul {
+  margin: 0.25rem 0 0.5rem;
+}
