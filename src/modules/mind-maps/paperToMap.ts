@@ -176,33 +176,125 @@ interface Rect {
   height: number;
 }
 
-const GAP = 24;
+/** Space between cards in a column, and between columns. */
+const ROW_GAP = 24;
+const COLUMN_GAP = 90;
+/** How far a block of new cards may move up or down to find room, in steps. */
+const STEP = 40;
 
-function overlaps(a: Rect, b: Rect): boolean {
+function overlaps(a: Rect, b: Rect, gap = ROW_GAP): boolean {
   return (
-    a.x < b.x + b.width + GAP &&
-    b.x < a.x + a.width + GAP &&
-    a.y < b.y + b.height + GAP &&
-    b.y < a.y + a.height + GAP
+    a.x < b.x + b.width + gap &&
+    b.x < a.x + a.width + gap &&
+    a.y < b.y + b.height + gap &&
+    b.y < a.y + a.height + gap
   );
 }
 
-/** A free place for a card of `size` to the right of `parent`, below any already there. */
-export function freeSpot(
-  taken: readonly Rect[],
-  parent: Rect | null,
-  size: { width: number; height: number },
-): { x: number; y: number } {
-  const right = (r: readonly Rect[]) => Math.max(0, ...r.map((t) => t.x + t.width));
-  const x = parent ? parent.x + parent.width + 80 : right(taken) + (taken.length > 0 ? 120 : 0);
-  let y = parent ? parent.y : Math.min(0, ...taken.map((t) => t.y));
-  for (let tries = 0; tries < 200; tries += 1) {
-    const box = { x, y, ...size };
-    const hit = taken.find((t) => overlaps(box, t));
-    if (!hit) return { x, y };
-    y = hit.y + hit.height + GAP;
+/** A new card and the card it hangs from: an existing card's id, a new one's, or null. */
+export interface Planned {
+  item: CanvasItem;
+  parent: string | null;
+}
+
+/**
+ * Lays new cards out as tidy trees: each card's children in a column to its
+ * right, in order, with the card centred beside them. Subtrees take bands
+ * that do not overlap, so arrows never cross. The trees hanging from one
+ * existing card go together in a block to its right, moved up or down to
+ * the nearest place clear of the cards already there.
+ */
+export function layOut(existing: readonly CanvasItem[], planned: readonly Planned[]): CanvasItem[] {
+  const fresh = new Set(planned.map((p) => p.item.id));
+  const children = new Map<string, Planned[]>();
+  for (const p of planned) {
+    if (p.parent !== null && fresh.has(p.parent)) {
+      children.set(p.parent, [...(children.get(p.parent) ?? []), p]);
+    }
   }
-  return { x, y };
+  // Trees start at a new card whose parent is an existing card, or none.
+  const groups = new Map<string | null, Planned[]>();
+  for (const p of planned) {
+    if (p.parent !== null && fresh.has(p.parent)) continue;
+    groups.set(p.parent, [...(groups.get(p.parent) ?? []), p]);
+  }
+
+  const taken: Rect[] = existing.map((i) => ({ x: i.x, y: i.y, width: i.width, height: i.height }));
+  const byId = new Map(existing.map((i) => [i.id, i]));
+  const placed = new Map<string, { x: number; y: number }>();
+
+  for (const [parentId, roots] of groups) {
+    // Columns by depth: each as wide as its widest card.
+    const widths: number[] = [];
+    const measure = (p: Planned, depth: number) => {
+      widths[depth] = Math.max(widths[depth] ?? 0, p.item.width);
+      for (const child of children.get(p.item.id) ?? []) measure(child, depth + 1);
+    };
+    for (const root of roots) measure(root, 0);
+    const columnX: number[] = [];
+    widths.reduce((x, w, depth) => {
+      columnX[depth] = x;
+      return x + w + COLUMN_GAP;
+    }, 0);
+
+    // Rows: leaves stacked in order, each card centred on its children.
+    const local = new Map<string, { x: number; y: number }>();
+    let cursor = 0;
+    const place = (p: Planned, depth: number): { top: number; bottom: number } => {
+      const kids = children.get(p.item.id) ?? [];
+      const height = p.item.height;
+      const x = columnX[depth] ?? 0;
+      if (kids.length === 0) {
+        const y = cursor;
+        cursor += height + ROW_GAP;
+        local.set(p.item.id, { x, y });
+        return { top: y, bottom: y + height };
+      }
+      const start = cursor;
+      const spans = kids.map((k) => place(k, depth + 1));
+      const top = spans[0]?.top ?? start;
+      const bottom = spans.at(-1)?.bottom ?? start;
+      const y = Math.max(start, (top + bottom) / 2 - height / 2);
+      local.set(p.item.id, { x, y });
+      cursor = Math.max(cursor, y + height + ROW_GAP);
+      return { top: Math.min(top, y), bottom: Math.max(bottom, y + height) };
+    };
+    for (const root of roots) place(root, 0);
+    const blockHeight = Math.max(0, cursor - ROW_GAP);
+
+    // The block's place: right of its parent and level with it, or right of everything.
+    const parent = parentId !== null ? byId.get(parentId) : undefined;
+    const right = Math.max(0, ...taken.map((t) => t.x + t.width));
+    const left = parent ? parent.x + parent.width + COLUMN_GAP : right + (taken.length ? 120 : 0);
+    const level = parent
+      ? parent.y + parent.height / 2 - blockHeight / 2
+      : Math.min(0, ...taken.map((t) => t.y));
+    const cards = [...local].map(([id, at]) => {
+      const p = planned.find((q) => q.item.id === id);
+      return { id, x: at.x, y: at.y, width: p?.item.width ?? 0, height: p?.item.height ?? 0 };
+    });
+    const clear = (dy: number) =>
+      cards.every((c) =>
+        taken.every((t) => !overlaps({ ...c, x: left + c.x, y: level + dy + c.y }, t)),
+      );
+    let shift = 0;
+    for (let n = 0; n < 400; n += 1) {
+      // 0, +1, -1, +2, -2 … steps: the nearest clear place, preferring below.
+      const dy = (n % 2 === 0 ? 1 : -1) * Math.ceil(n / 2) * STEP;
+      if (clear(dy)) {
+        shift = dy;
+        break;
+      }
+      shift = dy;
+    }
+    for (const c of cards) {
+      const at = { x: Math.round(left + c.x), y: Math.round(level + shift + c.y) };
+      placed.set(c.id, at);
+      taken.push({ ...at, width: c.width, height: c.height });
+    }
+  }
+
+  return planned.map((p) => ({ ...p.item, ...(placed.get(p.item.id) ?? { x: 0, y: 0 }) }));
 }
 
 export const PAPER_SIZE = { width: 320, height: 200 };
@@ -221,33 +313,40 @@ export function addPaper(
   title: string,
   batch: string = newId(),
 ): CanvasDoc {
-  const items = [...doc.items];
-  const links = [...doc.links];
-  const known = new Map(items.map((i) => [i.id, i]));
+  const known = new Map(doc.items.map((i) => [i.id, i]));
   const real = (id: string): CanvasItem | null => {
     const item = id === '' ? undefined : known.get(id);
     return item !== undefined && item['suggested'] === undefined ? item : null;
   };
   const mark = { suggested: batch, suggestedFrom: title };
+  const planned: Planned[] = [];
+  const links: CanvasLink[] = [];
   const add = (
     item: { kind: string } & Record<string, unknown>,
     size: { width: number; height: number },
-    parent: CanvasItem | null,
+    parent: string | null,
     label?: string,
-  ): CanvasItem => {
-    const spot = freeSpot(items, parent, size);
-    const card: CanvasItem = { ...item, ...mark, kind: item.kind, id: newId(), ...spot, ...size };
-    items.push(card);
-    known.set(card.id, card);
-    if (parent) {
-      const link: CanvasLink = { id: newId(), from: parent.id, to: card.id, ...mark };
+  ): string => {
+    const card: CanvasItem = {
+      ...item,
+      ...mark,
+      kind: item.kind,
+      id: newId(),
+      x: 0,
+      y: 0,
+      ...size,
+    };
+    planned.push({ item: card, parent });
+    if (parent !== null) {
+      const link: CanvasLink = { id: newId(), from: parent, to: card.id, ...mark };
       if (label !== undefined && label !== '') link.label = label;
       links.push(link);
     }
-    return card;
+    return card.id;
   };
   const page = (n: number) => ({ source: pdf, heading: `page=${String(n)}` });
 
+  const paperParent = real(answer.paperUnder)?.id ?? null;
   const paper = add(
     {
       kind: 'text',
@@ -256,24 +355,22 @@ export function addPaper(
       link: pdf,
     },
     PAPER_SIZE,
-    real(answer.paperUnder),
+    paperParent,
   );
 
-  const branches = new Map<string, CanvasItem>();
+  // New branches hang from the paper, so everything new stays together.
+  const branches = new Map<string, string>();
   const findingCards = answer.findings.map((f) => {
-    let parent = real(f.under);
-    if (!parent && f.newBranch !== '') {
+    let parent = real(f.under)?.id ?? null;
+    if (parent === null && f.newBranch !== '') {
       const key = f.newBranch.toLowerCase();
-      parent =
-        branches.get(key) ??
-        add({ kind: 'text', text: f.newBranch }, BRANCH_SIZE, real(answer.paperUnder) ?? paper);
+      parent = branches.get(key) ?? add({ kind: 'text', text: f.newBranch }, BRANCH_SIZE, paper);
       branches.set(key, parent);
     }
     return add({ kind: 'text', text: f.text, ...page(f.page) }, FINDING_SIZE, parent ?? paper);
   });
 
   for (const f of answer.figures) {
-    const parent = findingCards[f.finding] ?? paper;
     add(
       {
         kind: 'image',
@@ -282,11 +379,15 @@ export function addPaper(
         ...page(f.page),
       },
       FIGURE_SIZE,
-      parent,
+      findingCards[f.finding] ?? paper,
       f.caption.length > 60 ? `${f.caption.slice(0, 57).trimEnd()}…` : f.caption,
     );
   }
-  return { ...doc, items, links };
+  return {
+    ...doc,
+    items: [...doc.items, ...layOut(doc.items, planned)],
+    links: [...doc.links, ...links],
+  };
 }
 
 /** Suggested cards waiting on the map: how many, and the papers they came from. */

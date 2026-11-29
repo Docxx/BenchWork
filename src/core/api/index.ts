@@ -915,7 +915,13 @@ export type AssistantAttachment =
 
 /** A question for the assistant, made by an action. */
 export interface AssistantRequest {
+  /** Everything the assistant is told, which can be long. */
   question: string;
+  /**
+   * A short line for the person, shown instead of the full question, such
+   * as 'Add "Drs reporter" to the map "Immunity"'.
+   */
+  brief?: string;
   attach?: AssistantAttachment[];
   /**
    * For an answer the module shows itself, such as cards for a mind map:

@@ -187,3 +187,17 @@
 .ai-check ul {
   margin: 0.25rem 0 0.5rem;
 }
+
+.ai-full-question summary {
+  color: var(--muted);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.ai-full-question p {
+  max-height: 12rem;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  font-size: 0.8rem;
+  color: var(--muted);
+}

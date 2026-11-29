@@ -216,6 +216,7 @@ export function labNoteAction(
       const day = writtenOn(target.path, page, info?.modified ?? null);
       return {
         question: question(day, page, chosen === null ? ink.recognisedText : null),
+        brief: `Turn the handwriting from ${dayLabel(day)} into a lab note.`,
         attach: [
           {
             kind: 'image',

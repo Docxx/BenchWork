@@ -62,6 +62,8 @@ export const ANSWER_TOOL = 'give_answer';
 export interface AskExtras {
   /** Shown as the question's heading, such as "Make a lab note". */
   label?: string;
+  /** Shown instead of a long question. */
+  brief?: string;
   attach?: readonly AssistantAttachment[];
   answer?: AssistantRequest['answer'];
 }
@@ -70,6 +72,8 @@ export interface Turn {
   question: string;
   /** The action that asked, if one did. */
   label: string | null;
+  /** A short line shown instead of a long question from an action. */
+  brief: string | null;
   /** Titles of the pictures and PDFs sent with the question. */
   attached: string[];
   /** The answer went to the module that asked, to show as a suggestion. */
@@ -177,6 +181,7 @@ export class Conversation {
     if (this.state.turns.length > 0 || this.state.draft !== null) this.reset();
     const extras: AskExtras = {
       label: request.label,
+      ...(request.brief !== undefined ? { brief: request.brief } : {}),
       ...(request.attach ? { attach: request.attach } : {}),
       ...(request.answer ? { answer: request.answer } : {}),
     };
@@ -207,6 +212,12 @@ export class Conversation {
         {
           question: asked,
           label: extras.label ?? null,
+          // A question the person changed first is shown as they wrote it.
+          brief:
+            extras.brief !== undefined &&
+            (this.state.draft === null || asked === this.state.draft.question.trim())
+              ? extras.brief
+              : null,
           attached: (extras.attach ?? []).map((a) => a.title),
           handed: false,
           suggestion: null,
@@ -420,7 +431,7 @@ export class Conversation {
       `A conversation with Morgan (${MODELS[settings.model].label.split(':')[0] ?? settings.model}), ${today(this.now())}.`,
     ];
     for (const turn of turns) {
-      blocks.push('', `## ${turn.label ?? 'Question'}`, '', turn.question);
+      blocks.push('', `## ${turn.label ?? 'Question'}`, '', turn.brief ?? turn.question);
       if (turn.attached.length > 0) blocks.push('', `Sent with it: ${turn.attached.join(', ')}.`);
       blocks.push('', '## Answer', '');
       const answer = turn.suggestion

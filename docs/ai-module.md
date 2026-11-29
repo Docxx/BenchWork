@@ -303,8 +303,16 @@ Built in phase two step three:
 - Core's `ctx.app.choose` shows the list, with a box to narrow it. An action whose `ask`
   returns null (the person cancelled) stops quietly.
 - Morgan's answer is cards, not a placement: the outline it is given lists each card's id, and
-  it names the card each finding goes under. `freeSpot` in the module places each new card to
-  the right of its parent, below anything already there.
+  it names the card each finding goes under. The module lays the new cards out as tidy trees
+  (`layOut`): each card's children in a column to its right, in order, with the card centred
+  beside them, so arrows never cross. The trees under one existing card go in a block to its
+  right, moved up or down to the nearest place clear of the cards already there. New
+  branches hang from the paper card, so everything new stays together.
+- The map zooms to the new cards when they arrive, and to any waiting suggestions when it
+  opens.
+- Morgan's panel shows a short line for an action's question (`brief`), such as 'Add "Drs
+  reporter" to the map "Immunity"', with the full question folded under "What Morgan was
+  asked". The panel keeps the newest question and what Morgan is doing in view.
 - Suggested cards and arrows are saved in the map marked `suggested` (with the paper's name),
   so they wait, faded and dashed, until kept or removed: each card has keep and remove
   buttons, and a bar above the map has Keep all and Remove all. A map open in the editor

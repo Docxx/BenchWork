@@ -323,8 +323,32 @@ test('adds a paper to a mind map as suggested cards, kept with one click', async
   expect(first).toContain('"type":"document"');
   expect(first).toContain('toll: Toll pathway');
   await expect(page.locator('.canvas-card.suggested')).toHaveCount(5);
-  // The figure shows from its page before it is kept.
-  await expect(page.getByRole('img', { name: 'Fig. 1: Blue square' })).toBeVisible();
+  // Morgan's panel shows a short line, with the long question folded away.
+  const panel = page.getByRole('region', { name: 'Morgan' });
+  await expect(panel.getByText('Add "Drs reporter" to the map "Immunity".')).toBeVisible();
+  await expect(panel.getByText(/one card per line/)).toBeHidden();
+  // The view went to the new cards: once it settles, every one is on screen.
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const view = document.querySelector('.canvas-board')?.getBoundingClientRect();
+        const cards = [...document.querySelectorAll('.canvas-card.suggested')].map((c) =>
+          c.getBoundingClientRect(),
+        );
+        return (
+          view !== undefined &&
+          cards.length === 5 &&
+          cards.every(
+            (c) =>
+              c.left >= view.left - 1 &&
+              c.right <= view.right + 1 &&
+              c.top >= view.top - 1 &&
+              c.bottom <= view.bottom + 1,
+          )
+        );
+      }),
+    )
+    .toBe(true);
 
   await bar.getByRole('button', { name: 'Keep all' }).click();
   await expect(page.locator('.canvas-card.suggested')).toHaveCount(0);
@@ -349,6 +373,6 @@ test('adds a paper to a mind map as suggested cards, kept with one click', async
         figure: figure.startsWith('attachments/Figures/') && figure.endsWith('.png') && saved,
       };
     })
-    // The paper, its first finding and the new branch all hang from Toll pathway.
-    .toEqual({ cards: 6, waiting: 0, fromToll: 3, figure: true });
+    // The paper and its first finding hang from Toll pathway; the new branch from the paper.
+    .toEqual({ cards: 6, waiting: 0, fromToll: 2, figure: true });
 });

@@ -785,18 +785,54 @@ function Board({ ctx, path }: { ctx: ModuleContext; path: string }) {
     [changed],
   );
 
+  /**
+   * Zooms to suggested cards (those in `only`, or all), with the cards they
+   * hang from, so new ones are easy to find on a big map.
+   */
+  const showSuggested = useCallback(
+    (only: ReadonlySet<string> | null, wait: number) => {
+      const state = latest.current;
+      const fresh = new Set(
+        state.nodes
+          .filter((n) => n.data.item['suggested'] !== undefined && (!only || only.has(n.id)))
+          .map((n) => n.id),
+      );
+      if (fresh.size === 0) return;
+      const parents = state.edges
+        .filter((e) => fresh.has(e.target) && !fresh.has(e.source))
+        .map((e) => e.source);
+      setTimeout(() => {
+        void flow.fitView({
+          nodes: [...fresh, ...parents].map((id) => ({ id })),
+          padding: 0.15,
+          maxZoom: 1.1,
+          duration: 300,
+        });
+      }, wait);
+    },
+    [flow],
+  );
+
   // Suggestions for this map, such as from a paper, come straight in while it is open,
-  // and the view widens to show them.
+  // and the view goes to them.
   useEffect(
     () =>
       takeChanges(path, (change) => {
+        const before = new Set(latest.current.nodes.map((n) => n.id));
         replaceDoc(change);
-        setTimeout(() => {
-          void flow.fitView({ duration: 300 });
-        }, 50);
+        const added = latest.current.nodes.filter((n) => !before.has(n.id)).map((n) => n.id);
+        showSuggested(new Set(added), 60);
       }),
-    [path, replaceDoc, flow],
+    [path, replaceDoc, showSuggested],
   );
+
+  // A map opened with suggestions waiting goes straight to them.
+  const shownOnOpen = useRef(false);
+  useEffect(() => {
+    if (!loaded || shownOnOpen.current) return;
+    shownOnOpen.current = true;
+    showSuggested(null, 150);
+  }, [loaded, showSuggested]);
 
   const [deciding, setDeciding] = useState(false);
   /** Keeps suggested cards (cutting their figures from the paper first) or removes them. */

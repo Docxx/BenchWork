@@ -84,8 +84,9 @@ export async function paperRequest(
   const doc = parseCanvas(await ctx.vault.readText(map));
   const figures = await knownFigures(ctx, pdf);
   const title = paperTitle(pdf);
+  const mapName = fileName(map).replace(/\.canvas\.json$/i, '');
   const lines = [
-    `Add the paper "${title}" to my mind map "${fileName(map).replace(/\.canvas\.json$/i, '')}".`,
+    `Add the paper "${title}" to my mind map "${mapName}".`,
     '',
     'Read the paper and give: a short summary, its main findings (three to six, each with its page), and the figures worth having on the map (at most six), each tied to the finding it supports.',
     'For each finding, say which card on my map it belongs under, by the card id in the outline below. If none fits, give a short title for a new branch instead. Say which card the paper as a whole relates to most, if any.',
@@ -106,6 +107,7 @@ export async function paperRequest(
   }
   return {
     question: lines.join('\n'),
+    brief: `Add "${title}" to the map "${mapName}".`,
     attach: [{ kind: 'pdf', title, path: pdf }],
     answer: {
       describe: 'what to add to the map',

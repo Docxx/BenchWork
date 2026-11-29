@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { AssistantSuggestion, ModuleContext } from '@core/api';
 import type { Conversation, Turn } from './conversation';
 import { citedIds, splitCitations, type Source, type SourceBook } from './sources';
@@ -204,7 +204,17 @@ function TurnView({
   return (
     <article className="ai-turn">
       {turn.label !== null && <p className="ai-label">{turn.label}</p>}
-      <p className="ai-question">{turn.question}</p>
+      {turn.brief !== null ? (
+        <>
+          <p className="ai-question">{turn.brief}</p>
+          <details className="ai-full-question">
+            <summary>What Morgan was asked</summary>
+            <p>{turn.question}</p>
+          </details>
+        </>
+      ) : (
+        <p className="ai-question">{turn.question}</p>
+      )}
       {turn.attached.length > 0 && (
         <p className="hint ai-attached">Sent with it: {turn.attached.join(', ')}</p>
       )}
@@ -291,6 +301,13 @@ export function AskPanel({
   }
   const [aboutPage, setAboutPage] = useState(true);
   const book = conversation.sources();
+  // Keeps the newest question and what Morgan is doing in view.
+  const end = useRef<HTMLDivElement>(null);
+  const last = state.turns.at(-1);
+  const following = `${String(state.turns.length)}|${String(last?.steps.length ?? 0)}|${String(last?.done ?? false)}`;
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: 'nearest' });
+  }, [following]);
 
   const open = (source: Source) => {
     void ctx.app.open(source.path, source.heading ? { heading: source.heading } : undefined);
@@ -330,6 +347,7 @@ export function AskPanel({
               }}
             />
           ))}
+          <div ref={end} />
         </div>
       )}
       <form

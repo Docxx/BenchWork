@@ -17,4 +17,6 @@ if (typeof window !== 'undefined') {
     fill(proto, 'getBoundingClientRect', () => new DOMRect(0, 0, 0, 0));
   }
   fill(document, 'elementFromPoint', () => null);
+  // Panels keep their newest content in view; there is nothing to scroll in tests.
+  fill(Element.prototype, 'scrollIntoView', () => undefined);
 }

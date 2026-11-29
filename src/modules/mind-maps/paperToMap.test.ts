@@ -6,7 +6,7 @@ import {
   addPaper,
   discard,
   figuresToCut,
-  freeSpot,
+  layOut,
   mapOutline,
   parsePaperAnswer,
   waiting,
@@ -62,6 +62,33 @@ function overlaps(doc: CanvasDoc): boolean {
   );
 }
 
+/** How many pairs of arrows cross, drawn between card centres. */
+function crossings(doc: CanvasDoc): number {
+  const centre = new Map(doc.items.map((i) => [i.id, [i.x + i.width / 2, i.y + i.height / 2]]));
+  const segs = doc.links.flatMap((l) => {
+    const p = centre.get(l.from);
+    const q = centre.get(l.to);
+    return p && q ? [{ p, q, ends: [l.from, l.to] }] : [];
+  });
+  const side = (a: number[], b: number[], c: number[]) =>
+    Math.sign(
+      ((b[0] ?? 0) - (a[0] ?? 0)) * ((c[1] ?? 0) - (a[1] ?? 0)) -
+        ((b[1] ?? 0) - (a[1] ?? 0)) * ((c[0] ?? 0) - (a[0] ?? 0)),
+    );
+  let count = 0;
+  segs.forEach((s, i) => {
+    segs.slice(i + 1).forEach((t) => {
+      if (s.ends.some((e) => t.ends.includes(e))) return;
+      if (
+        side(s.p, s.q, t.p) * side(s.p, s.q, t.q) < 0 &&
+        side(t.p, t.q, s.p) * side(t.p, t.q, s.q) < 0
+      )
+        count += 1;
+    });
+  });
+  return count;
+}
+
 describe('a paper on a mind map', () => {
   it('asks for an answer whose every object is closed, as strict tools need', () => {
     const closed = (schema: unknown): boolean => {
@@ -85,16 +112,39 @@ describe('a paper on a mind map', () => {
     expect(parsePaperAnswer({ summary: '', findings: [] })).toBeNull();
   });
 
-  it('places a card beside its parent, clear of the cards already there', () => {
-    const taken = [
-      { x: 0, y: 0, width: 200, height: 100 },
-      { x: 280, y: 0, width: 200, height: 100 },
-    ];
-    expect(freeSpot(taken, taken[0] ?? null, { width: 200, height: 100 })).toEqual({
-      x: 280,
-      y: 124,
+  it('lays new cards out as a tree to the right of their card, clear of the rest', () => {
+    const card = (id: string, height = 100) => ({
+      id,
+      kind: 'text',
+      x: 0,
+      y: 0,
+      width: 200,
+      height,
     });
-    expect(freeSpot([], null, { width: 10, height: 10 })).toEqual({ x: 0, y: 0 });
+    const existing = [
+      { ...card('root'), x: 0, y: 0 },
+      { ...card('other'), x: 290, y: -40 },
+    ];
+    const items = layOut(existing, [
+      { item: card('a'), parent: 'root' },
+      { item: card('a1'), parent: 'a' },
+      { item: card('a2', 200), parent: 'a' },
+      { item: card('b'), parent: 'root' },
+    ]);
+    const at = new Map(items.map((i) => [i.id, i]));
+    const a = at.get('a');
+    const a1 = at.get('a1');
+    const a2 = at.get('a2');
+    const b = at.get('b');
+    if (!a || !a1 || !a2 || !b) throw new Error('missing');
+    // Children sit in a column to the right of their card, in order, and the card is centred on them.
+    expect(a1.x).toBeGreaterThan(a.x + a.width);
+    expect(a2.x).toBe(a1.x);
+    expect(a1.y).toBeLessThan(a2.y);
+    expect(a.y + a.height / 2).toBeCloseTo((a1.y + a2.y + a2.height) / 2, 0);
+    // The second tree comes below the first, and nothing lands on the card already there.
+    expect(b.y).toBeGreaterThan(a2.y + a2.height);
+    expect(overlaps({ version: 1, items: [...existing, ...items], links: [] })).toBe(false);
   });
 
   it('adds the paper, findings and figures as suggestions under the right cards', () => {
@@ -114,6 +164,9 @@ describe('a paper on a mind map', () => {
     expect(parentOf('Drs-GFP rises after infection.')).toBe('toll');
     const branch = added.find((i) => i.text === 'Other pathways');
     expect(parentOf('Imd is not needed.')).toBe(branch?.id);
+    // A new branch hangs from the paper, so what is new stays together.
+    expect(parentOf('Other pathways')).toBe(paper?.id);
+    expect(crossings(doc)).toBe(0);
     expect(parentOf('Spätzle is needed.')).toBe(paper?.id);
     expect(added.find((i) => i.text === 'Spätzle is needed.')).toMatchObject({
       source: 'Papers/Drs.pdf',
