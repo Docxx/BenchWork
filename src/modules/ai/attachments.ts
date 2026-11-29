@@ -11,6 +11,10 @@ import { readable } from './tools';
 
 /** The largest PDF the API takes in one request is 32 MB; leave room for the rest. */
 export const PDF_LIMIT = 30 * 1024 * 1024;
+/** The most of a page sent with a question, in characters. */
+export const PAGE_LIMIT = 40_000;
+const FRONTMATTER = /^\uFEFF?---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/;
+
 /** A picture larger than this is too big to send; the API's own limit is 5 MB. */
 export const IMAGE_LIMIT = 5 * 1024 * 1024;
 
@@ -56,6 +60,16 @@ export async function attachmentBlocks(
         source: { type: 'base64', media_type: item.mediaType, data: item.data },
       });
       lines.push(`[${source.id}] ${item.title} (picture, from ${item.path})`);
+    } else if (item.kind === 'page') {
+      const whole = (await ctx.vault.readText(item.path)).replace(FRONTMATTER, '');
+      const text =
+        whole.length > PAGE_LIMIT ? `${whole.slice(0, PAGE_LIMIT)}\n\n(The page goes on.)` : whole;
+      blocks.push({
+        type: 'document',
+        source: { type: 'text', media_type: 'text/plain', data: text === '' ? '(empty)' : text },
+        title: item.title,
+      });
+      lines.push(`[${source.id}] ${item.title} (page, ${item.path})`);
     } else {
       const bytes = await ctx.vault.readBytes(item.path);
       if (bytes.length > PDF_LIMIT) {

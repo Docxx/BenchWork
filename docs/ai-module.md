@@ -124,6 +124,17 @@ Built in phase three step one:
 - Core: `ctx.app.changePage` changes a page's text safely (an open page is saved first), and
   `appendToPage` now uses it.
 
+Built in phase three step two:
+
+- **Check citations** on a page (from References): the page goes to Morgan as an attachment
+  (`kind: 'page'`, checked against private folders like any other), and Morgan lists
+  sentences that make a claim with no citation, each with up to three keys from the library.
+  Keys not in the library are dropped before anything is shown. The person ticks which to
+  cite, and **Add citations** puts `[@a; @b]` after each ticked sentence, before its closing
+  full stop, as Pandoc writes it. Sentences with nothing in the library to support them are
+  listed to check. A sentence no longer in the page as written is left alone, with a note.
+- Summarise this page now sends the page as an attachment too.
+
 ### Biology-aware features
 
 Four features that know about flies and about a PhD. The genetics and gene data come from

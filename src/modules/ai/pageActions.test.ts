@@ -1,7 +1,6 @@
 // @vitest-environment node
 import type { AssistantToolSpec } from '@core/api';
 import { citedKeys, draftAction, summariseAction, unknownKeys, withSummary } from './pageActions';
-import { SettingsStore } from './settings';
 import { fakeVault } from './testing';
 
 describe('a summary near the top of a page', () => {
@@ -54,23 +53,13 @@ describe('citations in a draft', () => {
 });
 
 describe("Morgan's options on pages", () => {
-  it('summarises a page, but never one in a private folder', async () => {
-    const vault = fakeVault({
-      'Lab/Plan.md': '---\nid: 1\n---\n# Plan\n\nCrosses next week.\n',
-      'Admin/Pay.md': '# Pay\n',
-    });
-    const store = new SettingsStore(vault.ctx);
-    await store.save({ ...(await store.load()), privateFolders: ['Admin'] });
-    const action = summariseAction(vault.ctx, store);
+  it('summarises a page, sending the page itself', async () => {
+    const action = summariseAction(fakeVault({}).ctx);
     expect(action.shows?.({ path: 'Lab/Plan.md' })).toBe(true);
     expect(action.shows?.({ path: 'Morgan/2026-11-28 Chat.md' })).toBe(false);
-    await expect(Promise.resolve(action.ask({ path: 'Admin/Pay.md' }))).rejects.toThrow('private');
-
     const request = await action.ask({ path: 'Lab/Plan.md' });
     expect(request?.brief).toBe('Summarise "Plan".');
-    expect(request?.question).not.toContain('Crosses');
-    expect(request?.guidance).toContain('# Plan\n\nCrosses next week.');
-    expect(request?.guidance).not.toContain('id: 1');
+    expect(request?.attach).toEqual([{ kind: 'page', title: 'Plan', path: 'Lab/Plan.md' }]);
     const offered = await request?.answer?.use({ summary: '- Crosses next week' });
     expect(offered?.choices.map((c) => c.label)).toEqual([
       'Add to the top of the page',

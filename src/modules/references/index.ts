@@ -9,6 +9,7 @@ import { LibraryBrowser } from './LibraryBrowser';
 import { openNote, referenceType } from './notes';
 import { ReferencesSettings } from './SettingsPanel';
 import { claimsAction, compareAction, paperActions, referenceTools } from './assistant';
+import { citationCheckAction } from './citationCheck';
 import { LibraryState } from './state';
 import { ZoteroConnection } from './zoteroAccount';
 import { ReadingDesk, HighlightToMap } from './ReadingDesk';
@@ -35,6 +36,7 @@ export default defineModule({
     for (const action of paperActions()) ctx.assistant.action(action);
     ctx.assistant.action(claimsAction(ctx));
     ctx.assistant.action(compareAction(ctx));
+    ctx.assistant.action(citationCheckAction(ctx, library));
     const zotero = new ZoteroConnection(ctx, library);
     ctx.views.registerPageView({
       id: 'references.branchOutline',

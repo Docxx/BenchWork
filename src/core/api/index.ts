@@ -916,6 +916,12 @@ export type AssistantAttachment =
       title: string;
       /** The PDF in the vault, read when the question is sent. */
       path: string;
+    }
+  | {
+      kind: 'page';
+      title: string;
+      /** A page or other text file in the vault, read when the question is sent. */
+      path: string;
     };
 
 /** A question for the assistant, made by an action. */

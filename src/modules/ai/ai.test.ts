@@ -380,6 +380,38 @@ describe('actions from other modules', () => {
     expect(chat.sources().get('S1')?.path).toBe('Papers/Toll.pdf');
   });
 
+  it('sends a page as text without its properties, but never a private one', async () => {
+    const vault = fakeVault({
+      'Lab/Plan.md': '---\nid: 7\n---\n# Plan\n\nCrosses.\n',
+      'Admin/Pay.md': '# Pay\n',
+    });
+    const store = await withKey(vault);
+    await store.save({ ...(await store.load()), privateFolders: ['Admin'] });
+    const model = scripted([reply([{ type: 'text', text: 'Done.' }])]);
+    const chat = new Conversation(vault.ctx, store, model.send, NOW);
+    chat.start({
+      question: 'Summarise.',
+      label: 'Summarise',
+      edit: false,
+      attach: [{ kind: 'page', title: 'Pay', path: 'Admin/Pay.md' }],
+    });
+    await settle(chat);
+    expect(chat.snapshot().turns[0]?.error).toContain('private');
+    chat.start({
+      question: 'Summarise.',
+      label: 'Summarise',
+      edit: false,
+      attach: [{ kind: 'page', title: 'Plan', path: 'Lab/Plan.md' }],
+    });
+    await settle(chat);
+    const content = model.requests[0]?.messages[0]?.content as { type: string }[];
+    expect(content[0]).toMatchObject({
+      type: 'document',
+      title: 'Plan',
+      source: { type: 'text', data: '# Plan\n\nCrosses.\n' },
+    });
+  });
+
   it('waits in the box when the person holds Shift, and will not start while busy', async () => {
     const vault = fakeVault({});
     const model = scripted([reply([{ type: 'text', text: 'Done.' }])]);

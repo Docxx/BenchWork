@@ -584,3 +584,72 @@ test('summarises a page from its top bar, and drafts from what the person types'
   expect(asked).toContain('Draft the rearing conditions');
   expect(asked).toContain('Never make up a key');
 });
+
+test('checks citations on a page and adds only those ticked, from the library', async ({
+  page,
+}) => {
+  const answer = {
+    items: [
+      {
+        sentence: 'Toll signalling drives Drosomycin in the fat body.',
+        why: 'a finding from the literature',
+        keys: ['lemaitre2007', 'invented2020'],
+      },
+      { sentence: 'Spatzle is cleaved by SPE.', why: 'a fact', keys: ['lemaitre2007'] },
+    ],
+  };
+  await page.route('https://api.anthropic.com/**', async (route: Route) => {
+    if (route.request().method() === 'OPTIONS') {
+      await route.fulfill({ status: 204, headers: CORS });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      headers: { ...CORS, 'content-type': 'text/event-stream' },
+      body: sse([{ tool: 'give_answer', id: 'toolu_1', input: answer }]),
+    });
+  });
+
+  await page.goto('/');
+  await page.evaluate(async () => {
+    const memory = window.__benchworkMemory;
+    if (!memory) throw new Error('Use the memory platform');
+    memory.addFolder('C:/Vault', {
+      '.benchwork/config.json':
+        '{"version":1,"modules":{"ai":{"enabled":true},"references":{"enabled":true}}}',
+      'references/library.json': JSON.stringify([
+        {
+          id: 'lemaitre2007',
+          title: 'The host defense of Drosophila melanogaster',
+          author: [{ family: 'Lemaitre' }],
+          issued: { 'date-parts': [[2007]] },
+        },
+      ]),
+      'Thesis/Intro.md':
+        '# Intro\n\nToll signalling drives Drosomycin in the fat body. Spatzle is cleaved by SPE.\n',
+    });
+    await memory.secureWrite('ai.api-key', JSON.stringify('sk-ant-e2e'));
+    memory.queuePick('C:/Vault');
+  });
+  await page.getByRole('button', { name: 'Open vault', exact: true }).click();
+  const tree = page.getByRole('tree', { name: 'Notebooks' });
+  await tree.getByRole('treeitem', { name: 'Thesis' }).click();
+  await tree.getByRole('treeitem', { name: 'Intro' }).click();
+  await expect(page.getByRole('textbox', { name: 'Page title' })).toHaveValue('Intro');
+
+  const direct = page.getByRole('button', { name: 'Check citations' });
+  if (await direct.isVisible()) await direct.click();
+  else {
+    await page.getByRole('button', { name: 'More from Morgan' }).click();
+    await page.getByRole('menuitem', { name: 'Check citations' }).click();
+  }
+  const suggestion = page.getByRole('region', { name: 'Suggestion' });
+  await suggestion.getByRole('checkbox', { name: /Spatzle is cleaved/ }).uncheck();
+  await suggestion.getByRole('button', { name: 'Add citations' }).click();
+  await expect(suggestion.getByText(/Done: Add citations/)).toBeVisible();
+  const saved = await page.evaluate(
+    () => window.__benchworkMemory?.snapshot()['Thesis/Intro.md'] ?? '',
+  );
+  expect(saved).toContain('in the fat body [@lemaitre2007]. Spatzle is cleaved by SPE.');
+  expect(saved).not.toContain('invented2020');
+});

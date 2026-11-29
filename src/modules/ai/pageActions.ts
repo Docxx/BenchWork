@@ -4,11 +4,7 @@
  * Both come back as suggestions; nothing changes until a choice is made.
  */
 import type { AssistantActionSpec, AssistantSuggestion, ModuleContext } from '@core/api';
-import { CONVERSATIONS_FOLDER, type SettingsStore } from './settings';
-import { readable } from './tools';
-
-/** The most of a page sent with a question. */
-export const PAGE_LIMIT = 40_000;
+import { CONVERSATIONS_FOLDER } from './settings';
 
 const FRONTMATTER = /^﻿?---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/;
 
@@ -46,16 +42,6 @@ export function withSummary(text: string, summary: string): string {
   return `${front}${head}${head === '' ? '' : '\n'}${box}${body === '' ? '' : `\n${body}`}`;
 }
 
-/** The page's text for a question, if Morgan may read it. */
-async function pageText(ctx: ModuleContext, store: SettingsStore, path: string): Promise<string> {
-  const settings = await store.load();
-  if (!readable(path, settings)) {
-    throw new Error('This page is in a private folder, so Morgan cannot read it.');
-  }
-  const text = (await ctx.vault.readText(path)).replace(FRONTMATTER, '');
-  return text.length > PAGE_LIMIT ? `${text.slice(0, PAGE_LIMIT)}\n\n(The page goes on.)` : text;
-}
-
 const stringOf = (value: unknown, key: string) => {
   const v =
     typeof value === 'object' && value !== null ? (value as Record<string, unknown>)[key] : null;
@@ -63,25 +49,20 @@ const stringOf = (value: unknown, key: string) => {
 };
 
 /** "Summarise this page", with the summary added near its top or as a page of its own. */
-export function summariseAction(ctx: ModuleContext, store: SettingsStore): AssistantActionSpec {
+export function summariseAction(ctx: ModuleContext): AssistantActionSpec {
   return {
     id: 'ai.summarisePage',
     label: 'Summarise this page',
     where: 'page',
     shows: (target) => isPage(target.path),
-    async ask(target) {
+    ask(target) {
       const path = target.path;
-      const text = await pageText(ctx, store, path);
       return {
         brief: `Summarise "${titleOf(path)}".`,
         question: `Summarise my page "${titleOf(path)}".`,
-        guidance: [
-          'Write a short summary of the page below: a sentence or two on what it is about, then the main points, decisions, results and open questions as "- " points. Use only what the page says, keep my terms, and keep it short enough to read at a glance.',
-          '',
-          `The page (${path}):`,
-          '',
-          text,
-        ].join('\n'),
+        guidance:
+          'Write a short summary of the page sent with this question: a sentence or two on what it is about, then the main points, decisions, results and open questions as "- " points. Use only what the page says, keep my terms, and keep it short enough to read at a glance.',
+        attach: [{ kind: 'page', title: titleOf(path), path }],
         answer: {
           describe: 'the summary',
           schema: {

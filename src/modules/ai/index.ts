@@ -34,7 +34,7 @@ export default defineModule({
       },
     });
     // Options on every page, while Morgan is on.
-    ctx.assistant.action(summariseAction(ctx, store));
+    ctx.assistant.action(summariseAction(ctx));
     ctx.assistant.action(draftAction(ctx));
     ctx.views.registerSettingsPanel({
       id: 'ai.settings',
