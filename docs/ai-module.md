@@ -344,6 +344,21 @@ Built in phase four step three:
   ways, diseases and how each is linked, with FlyBase and Alliance links and the source and
   licence named.
 
+Built in phase four step four:
+
+- **Genes**, a tab beside pages while Fly room is on (with or without Morgan). It lists the
+  fly genes on the open page, by the rules in step three, in the order they first appear,
+  with how many times each is written. Opening one shows its name, a FlyBase link, and its
+  human orthologues: methods agreeing, best match both ways, an Alliance link, and its
+  diseases, folded. The page is read again when it changes.
+- **Add to page** shows the line first ("Human orthologue of Myd88: MYD88 (7 of 9 methods
+  agree, best match both ways), linked to ... and 3 more."), and **Add** puts it as a new
+  paragraph after the block where the gene is first written, with the orthologue linked to
+  the Alliance. Nothing is written otherwise, and the same line is never added twice.
+- The gene list is fetched the first time the tab shows, then kept. The tab names its
+  sources and licence, and that only gene IDs are sent.
+- UK spelling, "orthologue", in what people see.
+
 ## How it works
 
 ```

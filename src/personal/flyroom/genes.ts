@@ -152,7 +152,7 @@ export const allianceUrl = (id: string) => `${ALLIANCE}/gene/${id}`;
 export function describeReport(report: GeneReport): string {
   const { gene } = report;
   const head = `${gene.symbol} (${gene.name}, ${gene.id}): ${flyBaseUrl(gene.id)}`;
-  if (report.orthologs.length === 0) return `${head}\nNo human ortholog is listed.`;
+  if (report.orthologs.length === 0) return `${head}\nNo human orthologue is listed.`;
   return [
     head,
     ...report.orthologs.map((o) => {

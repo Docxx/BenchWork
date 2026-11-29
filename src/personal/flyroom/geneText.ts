@@ -5,7 +5,7 @@
  * count only in code (`` `for` ``) or a link (`[[for]]`). Genes inside
  * genotypes and constructs count too: `UAS-Myd88-RNAi`, `Myd88[c03881]`.
  */
-import type { FlyGene } from './genes';
+import { allianceUrl, type FlyGene, type GeneReport } from './genes';
 
 /** Everyday English words that are also fly gene symbols, and so need code or a link. */
 const EVERYDAY = new Set(
@@ -83,4 +83,66 @@ export function findGenes(text: string, genes: ReadonlyMap<string, FlyGene>): Ge
     }
   }
   return [...found.values()].sort((a, b) => a.at - b.at);
+}
+
+/** At most this many diseases are named in a page's ortholog line. */
+const DISEASES_SHOWN = 3;
+
+/**
+ * A short line for the page: "Human orthologue of Myd88: MYD88 (7 of 9
+ * methods agree, best match both ways), linked to colorectal cancer, ..."
+ */
+export function orthologLine(report: GeneReport): string {
+  const { gene } = report;
+  const best = report.orthologs[0];
+  if (!best)
+    return `Human orthologue of ${gene.symbol}: none listed (Alliance of Genome Resources).`;
+  const match =
+    best.best && best.bestBack ? ', best match both ways' : best.best ? ', best match' : '';
+  const names = best.diseases.map((d) => d.name);
+  const diseases =
+    names.length === 0
+      ? ''
+      : `, linked to ${names.slice(0, DISEASES_SHOWN).join(', ')}${
+          names.length > DISEASES_SHOWN ? ` and ${String(names.length - DISEASES_SHOWN)} more` : ''
+        }`;
+  const others =
+    report.orthologs.length > 1
+      ? ` Also: ${report.orthologs
+          .slice(1)
+          .map((o) => o.symbol)
+          .join(', ')}.`
+      : '';
+  return `Human orthologue of ${gene.symbol}: [${best.symbol}](${allianceUrl(best.id)}) (${String(best.methods)} of ${String(best.of)} methods agree${match})${diseases}.${others}`;
+}
+
+/** Where a block of the page ends: a heading, list item or table row is one line; a paragraph runs to a blank line. */
+function blockEnd(text: string, at: number): number {
+  const lineStart = text.lastIndexOf('\n', at - 1) + 1;
+  const lineEnd = text.indexOf('\n', at);
+  const line = text.slice(lineStart, lineEnd === -1 ? text.length : lineEnd);
+  if (/^\s*(#{1,6}\s|[-*+]\s|\d+[.)]\s|\|)/.test(line))
+    return lineEnd === -1 ? text.length : lineEnd;
+  const blank = /\n[ \t]*\n/g;
+  blank.lastIndex = at;
+  const m = blank.exec(text);
+  return m ? m.index : text.replace(/\s+$/, '').length;
+}
+
+/**
+ * The page with `line` as a paragraph after the block where `symbol` is
+ * first written as a gene, or null if the gene is not in the page or the
+ * line is already there.
+ */
+export function addAfterMention(
+  text: string,
+  gene: FlyGene,
+  genes: ReadonlyMap<string, FlyGene>,
+  line: string,
+): string | null {
+  if (text.includes(line)) return null;
+  const mention = findGenes(text, genes).find((m) => m.gene.id === gene.id);
+  if (!mention) return null;
+  const end = blockEnd(text, mention.at);
+  return `${text.slice(0, end)}\n\n${line}${end >= text.length ? '\n' : ''}${text.slice(end)}`;
 }

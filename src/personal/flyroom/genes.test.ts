@@ -13,7 +13,7 @@ import {
   readGeneList,
   type FlyGene,
 } from './genes';
-import { findGenes } from './geneText';
+import { addAfterMention, findGenes, orthologLine } from './geneText';
 
 const fixture = (name: string) =>
   readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8');
@@ -159,7 +159,7 @@ describe('fetching and keeping gene data', () => {
         orthologs: [],
         fetched: '',
       }),
-    ).toContain('No human ortholog');
+    ).toContain('No human orthologue');
   });
 });
 
@@ -196,5 +196,54 @@ describe('genes in a page', () => {
       ['elav', 1],
       ['Myd88', 3],
     ]);
+  });
+});
+
+describe('adding an ortholog line to a page', () => {
+  const myd88: FlyGene = { symbol: 'Myd88', id: 'FB:FBgn0033402', name: 'Myd88' };
+  const genes = new Map([['Myd88', myd88]]);
+  const report = {
+    gene: myd88,
+    fetched: '2026-11-29',
+    orthologs: [
+      {
+        symbol: 'MYD88',
+        id: 'HGNC:7562',
+        methods: 7,
+        of: 9,
+        best: true,
+        bestBack: true,
+        diseases: ['a', 'b', 'c', 'd', 'e'].map((n) => ({
+          name: `disease ${n}`,
+          id: `DOID:${n}`,
+          relations: [],
+        })),
+      },
+    ],
+  };
+  const line = orthologLine(report);
+
+  it('names the best ortholog, how sure, and a few diseases', () => {
+    expect(line).toBe(
+      'Human orthologue of Myd88: [MYD88](https://www.alliancegenome.org/gene/HGNC:7562) (7 of 9 methods agree, best match both ways), linked to disease a, disease b, disease c and 2 more.',
+    );
+    expect(orthologLine({ ...report, orthologs: [] })).toContain('none listed');
+  });
+
+  it('goes after the paragraph of the first mention, once', () => {
+    const page = '# Plan\n\nKnock down Myd88\nin the fat body.\n\nThen Myd88 again.\n';
+    const added = addAfterMention(page, myd88, genes, line);
+    expect(added).toBe(
+      `# Plan\n\nKnock down Myd88\nin the fat body.\n\n${line}\n\nThen Myd88 again.\n`,
+    );
+    expect(addAfterMention(added ?? '', myd88, genes, line)).toBeNull();
+    expect(addAfterMention('# Plan\n', myd88, genes, line)).toBeNull();
+  });
+
+  it('goes after the line of a list item or heading, and at the end of a page', () => {
+    expect(addAfterMention('- Myd88 RNAi\n- Drs\n', myd88, genes, line)).toBe(
+      `- Myd88 RNAi\n\n${line}\n- Drs\n`,
+    );
+    expect(addAfterMention('Myd88 is key.', myd88, genes, line)).toBe(`Myd88 is key.\n\n${line}\n`);
   });
 });
