@@ -14,6 +14,7 @@ import { scheduleLine } from './lines';
 import type { Cross, Stock } from './records';
 import { addDays, steps } from './schedule';
 import { today, type FlyStore } from './store';
+import { orthologTool, type GeneData } from './genes';
 
 const words = (query: string) =>
   query
@@ -325,7 +326,8 @@ export function flyActions(store: FlyStore): AssistantActionSpec[] {
 }
 
 /** Gives Morgan Fly room's tools and options; harmless while no assistant is on. */
-export function registerFlyTools(ctx: ModuleContext, store: FlyStore): void {
+export function registerFlyTools(ctx: ModuleContext, store: FlyStore, genes: GeneData): void {
   for (const tool of flyTools(ctx, store)) ctx.assistant.register(tool);
+  ctx.assistant.register(orthologTool(genes));
   for (const action of flyActions(store)) ctx.assistant.action(action);
 }

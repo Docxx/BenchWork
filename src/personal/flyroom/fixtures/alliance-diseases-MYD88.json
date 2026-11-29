@@ -1,0 +1,133 @@
+{
+  "results": [
+    {
+      "subject": {
+        "primaryExternalId": "HGNC:7562",
+        "geneSymbol": {
+          "formatText": "MYD88",
+          "displayText": "MYD88"
+        }
+      },
+      "object": {
+        "curie": "DOID:11168",
+        "name": "anogenital venereal wart"
+      },
+      "relation": {
+        "name": "is_marker_for"
+      }
+    },
+    {
+      "subject": {
+        "primaryExternalId": "HGNC:7562",
+        "geneSymbol": {
+          "formatText": "MYD88",
+          "displayText": "MYD88"
+        }
+      },
+      "object": {
+        "curie": "DOID:1612",
+        "name": "breast cancer"
+      },
+      "relation": {
+        "name": "is_marker_for"
+      }
+    },
+    {
+      "subject": {
+        "primaryExternalId": "HGNC:7562",
+        "geneSymbol": {
+          "formatText": "MYD88",
+          "displayText": "MYD88"
+        }
+      },
+      "object": {
+        "curie": "DOID:3234",
+        "name": "central nervous system lymphoma"
+      },
+      "relation": {
+        "name": "is_implicated_in"
+      }
+    },
+    {
+      "subject": {
+        "primaryExternalId": "HGNC:7562",
+        "geneSymbol": {
+          "formatText": "MYD88",
+          "displayText": "MYD88"
+        }
+      },
+      "object": {
+        "curie": "DOID:234",
+        "name": "colon adenocarcinoma"
+      },
+      "relation": {
+        "name": "is_implicated_in"
+      }
+    },
+    {
+      "subject": {
+        "primaryExternalId": "HGNC:7562",
+        "geneSymbol": {
+          "formatText": "MYD88",
+          "displayText": "MYD88"
+        }
+      },
+      "object": {
+        "curie": "DOID:0050861",
+        "name": "colorectal adenocarcinoma"
+      },
+      "relation": {
+        "name": "is_marker_for"
+      }
+    },
+    {
+      "subject": {
+        "primaryExternalId": "HGNC:7562",
+        "geneSymbol": {
+          "formatText": "MYD88",
+          "displayText": "MYD88"
+        }
+      },
+      "object": {
+        "curie": "DOID:9256",
+        "name": "colorectal cancer"
+      },
+      "relation": {
+        "name": "is_marker_for"
+      }
+    },
+    {
+      "subject": {
+        "primaryExternalId": "HGNC:7562",
+        "geneSymbol": {
+          "formatText": "MYD88",
+          "displayText": "MYD88"
+        }
+      },
+      "object": {
+        "curie": "DOID:9256",
+        "name": "colorectal cancer"
+      },
+      "relation": {
+        "name": "is_marker_for"
+      }
+    },
+    {
+      "subject": {
+        "primaryExternalId": "HGNC:7562",
+        "geneSymbol": {
+          "formatText": "MYD88",
+          "displayText": "MYD88"
+        }
+      },
+      "object": {
+        "curie": "DOID:9256",
+        "name": "colorectal cancer"
+      },
+      "relation": {
+        "name": "is_implicated_in"
+      }
+    }
+  ],
+  "total": 8
+}

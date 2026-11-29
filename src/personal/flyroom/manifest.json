@@ -5,5 +5,6 @@
   "description": "Fly stocks, a cross planner with progeny, ratios and markers, and crosses tracked from set-up to collecting",
   "dependsOn": [],
   "platforms": ["desktop", "tablet"],
-  "defaultEnabled": false
+  "defaultEnabled": false,
+  "network": ["www.alliancegenome.org", "download.alliancegenome.org"]
 }

@@ -323,6 +323,27 @@ Built in phase four step five:
   source; **Add to a study set…** asks which. A set open in Study Arcade is changed there and
   saved, so edits not yet saved are kept.
 
+Built in phase four step three:
+
+- **Where the data comes from**, checked against the live services: the fly gene list is the
+  Alliance's download of FlyBase genes (`GENE_TSV_FB.tsv.gz`, about 31,500 genes, 5 MB),
+  read line by line as it arrives. FlyBase's own file server does not allow requests from
+  inside the app, so its file is not used. Orthologs come from
+  `/api/gene/{FBgn}/orthologs` (human ones kept, with methods agreeing out of those asked and
+  best match each way), and diseases from `POST /api/disease?geneID={HGNC}` with the ID as
+  the body. Both are on `www.alliancegenome.org` (and the download on
+  `download.alliancegenome.org`), added to Fly room's manifest and the app's allowed sites.
+- **Kept** in Fly room's storage (`genes.json`, `orthologs.json`), so the tablet gets them
+  through sync, and fetched again after 30 days. Offline, the kept copy is used. Only gene
+  IDs are sent.
+- **Genes in a page** (`findGenes`): symbols as written, case and all; symbols under three
+  letters and everyday words (`Tl`, `dl`, `for`, `w`) only in code or a link; genes inside
+  constructs and alleles (`UAS-Myd88-RNAi`, `Myd88[c03881]`) count. Used by the Genes widget
+  in step four.
+- **Morgan's orthologs tool**: a gene's human orthologs, methods agreeing, best match both
+  ways, diseases and how each is linked, with FlyBase and Alliance links and the source and
+  licence named.
+
 ## How it works
 
 ```

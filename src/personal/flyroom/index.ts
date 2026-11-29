@@ -3,6 +3,7 @@ import { Bug } from 'lucide-react';
 import { defineModule } from '@core/api';
 import { FlyToday } from './CrossesTab';
 import { registerFlyTools } from './assistant';
+import { GeneData } from './genes';
 import { FlyRoomView } from './FlyRoomView';
 import { steps } from './schedule';
 import { FlyStore } from './store';
@@ -25,7 +26,9 @@ export default defineModule({
     });
 
     // What Morgan can look up here, while it is on: stocks, flips, crosses and plans.
-    registerFlyTools(ctx, store);
+    // Fly genes and human orthologs, fetched only when first needed.
+    const genes = new GeneData(ctx);
+    registerFlyTools(ctx, store, genes);
 
     ctx.views.registerPageView({
       id: VIEW,

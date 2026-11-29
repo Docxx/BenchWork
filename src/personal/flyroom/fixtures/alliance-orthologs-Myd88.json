@@ -1,0 +1,147 @@
+{
+  "results": [
+    {
+      "geneToGeneOrthologyGenerated": {
+        "subjectGene": {
+          "primaryExternalId": "FB:FBgn0033402",
+          "geneSymbol": {
+            "displayText": "Myd88"
+          }
+        },
+        "objectGene": {
+          "primaryExternalId": "MGI:108005",
+          "geneSymbol": {
+            "displayText": "Myd88"
+          },
+          "taxon": {
+            "curie": "NCBITaxon:10090",
+            "name": "Mus musculus"
+          }
+        },
+        "isBestScore": {
+          "name": "Yes"
+        },
+        "isBestScoreReverse": {
+          "name": "Yes"
+        },
+        "confidence": {
+          "name": "high"
+        },
+        "predictionMethodsMatched": [
+          {
+            "name": "Ensembl Compara"
+          },
+          {
+            "name": "Hieranoid"
+          },
+          {
+            "name": "InParanoid"
+          },
+          {
+            "name": "OrthoFinder"
+          },
+          {
+            "name": "OrthoInspector"
+          },
+          {
+            "name": "PANTHER"
+          },
+          {
+            "name": "PhylomeDB"
+          },
+          {
+            "name": "SonicParanoid"
+          }
+        ],
+        "predictionMethodsNotMatched": [
+          {
+            "name": "OMA"
+          }
+        ],
+        "predictionMethodsNotCalled": [
+          {
+            "name": "Xenbase"
+          },
+          {
+            "name": "ZFIN"
+          },
+          {
+            "name": "HGNC"
+          }
+        ]
+      }
+    },
+    {
+      "geneToGeneOrthologyGenerated": {
+        "subjectGene": {
+          "primaryExternalId": "FB:FBgn0033402",
+          "geneSymbol": {
+            "displayText": "Myd88"
+          }
+        },
+        "objectGene": {
+          "primaryExternalId": "HGNC:7562",
+          "geneSymbol": {
+            "displayText": "MYD88"
+          },
+          "taxon": {
+            "curie": "NCBITaxon:9606",
+            "name": "Homo sapiens"
+          }
+        },
+        "isBestScore": {
+          "name": "Yes"
+        },
+        "isBestScoreReverse": {
+          "name": "Yes"
+        },
+        "confidence": {
+          "name": "high"
+        },
+        "predictionMethodsMatched": [
+          {
+            "name": "Ensembl Compara"
+          },
+          {
+            "name": "Hieranoid"
+          },
+          {
+            "name": "InParanoid"
+          },
+          {
+            "name": "OrthoFinder"
+          },
+          {
+            "name": "OrthoInspector"
+          },
+          {
+            "name": "PANTHER"
+          },
+          {
+            "name": "PhylomeDB"
+          }
+        ],
+        "predictionMethodsNotMatched": [
+          {
+            "name": "SonicParanoid"
+          },
+          {
+            "name": "OMA"
+          }
+        ],
+        "predictionMethodsNotCalled": [
+          {
+            "name": "Xenbase"
+          },
+          {
+            "name": "ZFIN"
+          },
+          {
+            "name": "HGNC"
+          }
+        ]
+      }
+    }
+  ],
+  "total": 2
+}
