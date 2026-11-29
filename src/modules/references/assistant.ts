@@ -9,6 +9,8 @@ import type {
   AssistantToolSpec,
   ModuleContext,
 } from '@core/api';
+import { evidenceContent, EVIDENCE, READING } from './evidence';
+import { paperPaths, parsePdfLibrary } from './filePaper';
 import { fullReference, searchLibrary, shortLabel, type Reference } from './library';
 import type { LibraryState } from './state';
 
@@ -119,4 +121,217 @@ export function paperActions(): AssistantActionSpec[] {
       }),
     },
   ];
+}
+
+export interface PaperItem {
+  kind: 'claim' | 'method';
+  /** The claim or method in plain words. */
+  text: string;
+  /** The paper's own words, quoted exactly. */
+  quote: string;
+  page: number;
+  subjects: string[];
+}
+
+/** What the assistant answers with for claims and methods. */
+export const CLAIMS_SCHEMA = {
+  type: 'object',
+  properties: {
+    items: {
+      type: 'array',
+      description:
+        'The main claims and the key methods, at most twelve, in the order of the paper.',
+      items: {
+        type: 'object',
+        properties: {
+          kind: { type: 'string', enum: ['claim', 'method'] },
+          text: { type: 'string', description: 'The claim or method in one plain sentence.' },
+          quote: {
+            type: 'string',
+            description:
+              'The sentence from the paper it rests on, copied exactly, at most 300 characters.',
+          },
+          page: { type: 'integer', description: 'The PDF page the quote is on, from 1.' },
+          subjects: {
+            type: 'array',
+            items: { type: 'string' },
+            description: 'One to three short subjects, such as "Toll pathway".',
+          },
+        },
+        required: ['kind', 'text', 'quote', 'page', 'subjects'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['items'],
+  additionalProperties: false,
+};
+
+export function parseClaims(value: unknown): PaperItem[] {
+  const raw =
+    typeof value === 'object' && value !== null
+      ? (value as Record<string, unknown>)['items']
+      : null;
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((r: unknown) => {
+    if (typeof r !== 'object' || r === null) return [];
+    const row = r as Record<string, unknown>;
+    const str = (k: string) => (typeof row[k] === 'string' ? row[k].trim() : '');
+    const text = str('text');
+    const quote = str('quote');
+    if (text === '' || quote === '') return [];
+    const page = typeof row['page'] === 'number' && row['page'] >= 1 ? Math.floor(row['page']) : 1;
+    const subjects = Array.isArray(row['subjects'])
+      ? row['subjects'].filter((s): s is string => typeof s === 'string' && s.trim() !== '')
+      : [];
+    return [{ kind: row['kind'] === 'method' ? 'method' : 'claim', text, quote, page, subjects }];
+  });
+}
+
+/** One item as an evidence note on the shelf, linked to its page in the PDF. */
+export async function fileEvidence(
+  ctx: ModuleContext,
+  pdf: string,
+  item: PaperItem,
+  citekey: string,
+  reference: string,
+): Promise<string | null> {
+  const content = evidenceContent(
+    { mode: 'structured', path: pdf, page: item.page, highlightId: '', text: item.quote },
+    `${item.kind === 'claim' ? 'Claim' : 'Method'} found by Morgan; check the quote against the page.`,
+    citekey,
+    [],
+    await ctx.vault.hashFile(pdf),
+    item.subjects,
+    reference,
+  );
+  const body = (content.body ?? '').replace(
+    item.kind === 'claim' ? '## Main finding\n\n' : '## Methods and limitations\n\n',
+    (heading) => `${heading}${item.text}\n\n`,
+  );
+  const folder = 'Research/Evidence';
+  await ctx.vault.ensureDir(folder);
+  const base =
+    item.text
+      .replace(/[<>:"/\\|?*#^[\]]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 90)
+      .replace(/[. ]+$/, '') || 'Evidence';
+  const name = (await ctx.vault.freeName(folder, base, '.md')).slice(0, -3);
+  return ctx.app.createPage(
+    folder,
+    name,
+    EVIDENCE,
+    { ...content, properties: { ...content.properties, tags: ['morgan'] }, body },
+    { background: true },
+  );
+}
+
+/** "Find claims and methods" on a PDF: a list to tick, then filed on the Evidence Shelf. */
+export function claimsAction(ctx: ModuleContext): AssistantActionSpec {
+  return {
+    id: 'references.claims',
+    label: 'Find claims and methods',
+    where: 'pdf',
+    shows: (target) => target.path.toLowerCase().endsWith('.pdf'),
+    async ask(target) {
+      const pdf = target.path;
+      const citations =
+        (await ctx.storage.read<Record<string, string>>('pdf-citations.json')) ?? {};
+      const references =
+        (await ctx.storage.read<Record<string, string>>('paper-references.json')) ?? {};
+      const citekey = citations[pdf] ?? '';
+      const reference = references[pdf] ?? '';
+      return {
+        brief: `Find the claims and methods in "${paperName(pdf)}".`,
+        question:
+          'Find the main claims this paper makes and the key methods it uses, at most twelve in all, in the order of the paper. For each, give it in one plain sentence, quote the sentence it rests on exactly as printed, and give the page. Leave out background the paper only cites from others.',
+        attach: [{ kind: 'pdf', title: paperName(pdf), path: pdf }],
+        answer: {
+          describe: 'the claims and methods',
+          schema: CLAIMS_SCHEMA,
+          use(value) {
+            const items = parseClaims(value);
+            if (items.length === 0) throw new Error('No claims or methods came back.');
+            return {
+              preview: items
+                .map(
+                  (i) =>
+                    `- **${i.kind === 'claim' ? 'Claim' : 'Method'}** (p. ${String(i.page)}): ${i.text}`,
+                )
+                .join('\n'),
+              pick: {
+                label: 'Send these to the Evidence Shelf',
+                items: items.map(
+                  (i) =>
+                    `${i.kind === 'claim' ? 'Claim' : 'Method'}, p. ${String(i.page)}: ${i.text}`,
+                ),
+              },
+              choices: [
+                {
+                  label: 'Send to the Evidence Shelf',
+                  async run(chosen) {
+                    for (const index of chosen) {
+                      const item = items[index];
+                      if (item) await fileEvidence(ctx, pdf, item, citekey, reference);
+                    }
+                    await ctx.app.openView(READING);
+                    return null;
+                  },
+                },
+              ],
+            };
+          },
+        },
+      };
+    },
+  };
+}
+
+/** PDFs in the reading library, as the PDF library finds them. */
+async function libraryPdfs(ctx: ModuleContext): Promise<string[]> {
+  const settings = parsePdfLibrary(await ctx.storage.read('reading-library.json'));
+  const folder = settings.folder ?? 'Papers';
+  if (folder !== '' && !(await ctx.vault.exists(folder))) return [];
+  return paperPaths(ctx, folder, settings.recursive);
+}
+
+/** "Compare with another paper" on a PDF: choose the other, and both go to Morgan. */
+export function compareAction(ctx: ModuleContext): AssistantActionSpec {
+  return {
+    id: 'references.compare',
+    label: 'Compare with another paper',
+    where: 'pdf',
+    shows: (target) => target.path.toLowerCase().endsWith('.pdf'),
+    async ask(target) {
+      const others = (await libraryPdfs(ctx)).filter((p) => p !== target.path);
+      if (others.length === 0)
+        throw new Error('There is no other PDF in the reading library to compare with.');
+      const other = await ctx.app.choose({
+        title: `Compare ${paperName(target.path)} with`,
+        label: 'Paper',
+        options: others.map((p) => ({
+          value: p,
+          label: paperName(p),
+          hint: p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : 'Vault',
+        })),
+      });
+      if (other === null) return null;
+      const one = paperName(target.path);
+      const two = paperName(other);
+      return {
+        brief: `Compare "${one}" with "${two}".`,
+        question: [
+          `Compare these two papers: "${one}" and "${two}".`,
+          '',
+          'Give, under short headings on their own lines: what each asked; how their methods differ (organisms, strains or lines, conditions, measures); where their findings agree; where they disagree or cannot both be right, and why that might be; and what that means for my work, using my notes if they speak to it. Give pages as "p. N" with the paper named. Keep it plain and short.',
+        ].join('\n'),
+        attach: [
+          { kind: 'pdf', title: one, path: target.path },
+          { kind: 'pdf', title: two, path: other },
+        ],
+      };
+    },
+  };
 }

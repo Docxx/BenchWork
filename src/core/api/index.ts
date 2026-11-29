@@ -949,11 +949,19 @@ export interface AssistantSuggestion {
   preview: string;
   /** Words the person should check, such as handwriting that could not be read. */
   check?: string[];
+  /**
+   * Things to tick, all ticked to start with, such as claims for the
+   * Evidence Shelf. The choices then get the indexes of those ticked.
+   */
+  pick?: { label: string; items: string[] };
   /** Each choice adds it somewhere; the first is the main one. */
   choices: {
     label: string;
-    /** Resolves to the page it went into, which the panel offers to open. */
-    run(): Promise<string | null>;
+    /**
+     * Resolves to the page it went into, which the panel offers to open.
+     * `chosen` is the indexes ticked in `pick`, or every index without one.
+     */
+    run(chosen: number[]): Promise<string | null>;
   }[];
 }
 

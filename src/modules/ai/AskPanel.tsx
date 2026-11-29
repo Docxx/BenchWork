@@ -117,9 +117,12 @@ function SuggestionView({
     | { kind: 'done'; label: string; page: string | null }
     | { kind: 'failed'; message: string }
   >({ kind: 'waiting' });
+  const items = suggestion.pick?.items ?? [];
+  const [ticked, setTicked] = useState<boolean[]>(() => items.map(() => true));
+  const chosen = items.length > 0 ? items.flatMap((_, i) => (ticked[i] ? [i] : [])) : [];
   const choose = (choice: AssistantSuggestion['choices'][number]) => {
     setState({ kind: 'busy' });
-    choice.run().then(
+    choice.run(chosen).then(
       (page) => {
         setState({ kind: 'done', label: choice.label, page });
       },
@@ -131,6 +134,25 @@ function SuggestionView({
   return (
     <section className="ai-suggestion" aria-label="Suggestion">
       <Answer text={suggestion.preview} book={book} onOpen={onOpen} />
+      {suggestion.pick && state.kind !== 'done' && (
+        <fieldset className="ai-pick">
+          <legend>{suggestion.pick.label}</legend>
+          {suggestion.pick.items.map((item, i) => (
+            <label key={i}>
+              <input
+                type="checkbox"
+                checked={ticked[i] ?? false}
+                onChange={(e) => {
+                  const next = [...ticked];
+                  next[i] = e.target.checked;
+                  setTicked(next);
+                }}
+              />
+              {item}
+            </label>
+          ))}
+        </fieldset>
+      )}
       {suggestion.check && suggestion.check.length > 0 && (
         <div className="ai-check">
           <p className="hint">Check these, as they were hard to read:</p>
@@ -163,7 +185,7 @@ function SuggestionView({
               key={choice.label}
               type="button"
               className={i === 0 ? undefined : 'quiet'}
-              disabled={state.kind === 'busy'}
+              disabled={state.kind === 'busy' || (items.length > 0 && chosen.length === 0)}
               onClick={() => {
                 choose(choice);
               }}

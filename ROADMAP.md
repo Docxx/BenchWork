@@ -107,7 +107,7 @@ architecture is in [SPEC.md](SPEC.md) and feature guides are in `docs/`.
 - [x] Handwriting to lab note: picture of the ink and recognised text in, a lab note suggestion out
 - [x] Paper to mind map: summary, findings and figures suggested on the right branches
 - [x] Reading and bench tools and options: PDF summaries, what my notes say, Fly room, References and Protocol Runner tools, check a cross, stocks for a line plan, compare runs, branches from my notes
-- [ ] Evidence Shelf and comparing papers with Morgan (step five)
+- [x] Evidence Shelf and comparing papers with Morgan (step five)
 - [ ] Page summary and Meetings options
 - [ ] Writing and planning: drafts with library citations, citation check, meeting prep, action items to Tasks
 - [ ] Meaning search, only if keyword search proves not enough

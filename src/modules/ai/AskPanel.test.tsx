@@ -181,3 +181,37 @@ it('shows a suggestion with its choices, and offers to open where it went', asyn
   const saved = vault.files.get(conversation.snapshot().page ?? '') ?? '';
   expect(saved).toContain('Flipped **Drs-GFP**.');
 });
+
+it('lets the person untick items before choosing, and passes on those ticked', async () => {
+  const vault = fakeVault({});
+  const store = new SettingsStore(vault.ctx);
+  await store.setKey('sk-ant-test');
+  const model = scripted([reply([{ type: 'tool_use', id: 't1', name: 'give_answer', input: {} }])]);
+  const conversation = new Conversation(vault.ctx, store, model.send, NOW);
+  const run = vi.fn<(chosen: number[]) => Promise<null>>(() => Promise.resolve(null));
+  render(<AskPanel ctx={vault.ctx} conversation={conversation} page={null} />);
+  act(() => {
+    conversation.start({
+      question: 'Claims?',
+      label: 'Find claims and methods',
+      edit: false,
+      answer: {
+        describe: 'claims',
+        schema: { type: 'object', properties: {}, additionalProperties: false },
+        use: () => ({
+          preview: '- One\n- Two',
+          pick: { label: 'Send these to the Evidence Shelf', items: ['One', 'Two'] },
+          choices: [{ label: 'Send to the Evidence Shelf', run }],
+        }),
+      },
+    });
+  });
+  const send = await screen.findByRole('button', { name: 'Send to the Evidence Shelf' });
+  fireEvent.click(screen.getByRole('checkbox', { name: 'One' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Two' }));
+  expect(send).toHaveProperty('disabled', true);
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Two' }));
+  fireEvent.click(send);
+  await screen.findByText(/Done: Send to the Evidence Shelf/);
+  expect(run).toHaveBeenCalledWith([1]);
+});

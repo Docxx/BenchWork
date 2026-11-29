@@ -49,7 +49,7 @@ export function evidenceContent(
   subjects: string[] = [],
   reference = '',
 ): NewPageContent {
-  const source = `[[${capture.path}#page=${String(capture.page)}&highlight=${capture.highlightId}]]`;
+  const source = `[[${capture.path}#page=${String(capture.page)}${capture.highlightId ? `&highlight=${capture.highlightId}` : ''}]]`;
   const body = [
     source,
     reference.trim(),
@@ -73,7 +73,7 @@ export function evidenceContent(
       subjects,
       reference: reference.trim(),
       ...(capture.figure ? { figure: capture.figure } : {}),
-      highlightId: capture.highlightId,
+      ...(capture.highlightId ? { highlightId: capture.highlightId } : {}),
       sourceSha256: hash,
       excerpt: capture.text,
       citekey,

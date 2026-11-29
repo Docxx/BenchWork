@@ -158,14 +158,14 @@ describe('handwriting to a lab note', () => {
     expect(offered?.check).toEqual(['GFP?']);
     expect(offered?.choices.map((c) => c.label)).toEqual(['Add to lab note', 'Add as a new page']);
 
-    expect(await offered?.choices[0]?.run()).toBe('Daily/2026-11/2026-11-03.md');
+    expect(await offered?.choices[0]?.run([])).toBe('Daily/2026-11/2026-11-03.md');
     expect(days).toEqual(['2026-11-03']);
     expect(appended.map((a) => a.under)).toEqual(['Bench notes', 'Experiments', 'Tomorrow']);
     expect(appended[0]?.markdown).toBe(
       'Flipped [[Drs-GFP]] into fresh food.\n\nWritten by hand in [[Lab/Bench]].',
     );
 
-    expect(await offered?.choices[1]?.run()).toBe('Lab/Lab note 2026-11-03.md');
+    expect(await offered?.choices[1]?.run([])).toBe('Lab/Lab note 2026-11-03.md');
     expect(created[0]?.body).toContain('## Bench notes');
     expect(created[0]?.body).toContain('Written by hand in [[Lab/Bench]].');
 

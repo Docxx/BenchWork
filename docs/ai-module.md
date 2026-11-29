@@ -61,6 +61,21 @@ in Settings > Modules, and switching it off leaves every file as it was.
   results and lists them with sources.
 - PDFs are sent to the model as documents with citations switched on, so each quoted passage
   comes back with its page number and maps straight to a BenchWork PDF link.
+
+Built in phase two step five, on the PDF reader (from References):
+
+- **Find claims and methods:** Morgan gives the paper's main claims and key methods, each in
+  one sentence with its quote and page. The panel lists them to tick (a suggestion's `pick`),
+  and **Send to the Evidence Shelf** files each one ticked as an evidence note in
+  `Research/Evidence`: the quote, a link to its page (`[[paper.pdf#page=N]]`, without a
+  highlight), the claim under Main finding or the method under Methods and limitations, the
+  paper's citation key where the PDF is linked to one, and the tag `morgan`. The note says to
+  check the quote against the page. Notes with the citation key show in Paper comparison too.
+- **Compare with another paper:** choose a second PDF from the reading library; both go to
+  Morgan, which compares what each asked, methods, where they agree and disagree, and what it
+  means for the person's work, with pages. The answer stays in the panel.
+- Citations from the API's document blocks (quotes checked against the PDF) are not used yet:
+  Morgan quotes in its own answer, and the note asks the person to check it.
 - **Add a paper to a mind map:** a summary, the main findings and the figures, placed on the
   right branches. See [Paper to mind map](#paper-to-mind-map).
 

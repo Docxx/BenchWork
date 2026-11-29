@@ -432,3 +432,82 @@ test('summarises a paper from the PDF reader, showing a short line for the quest
   await expect(panel.getByRole('button', { name: 'Source: Toll reporter' }).first()).toBeVisible();
   expect(JSON.stringify(sent[0]?.messages[0]?.content)).toContain('"type":"document"');
 });
+
+test('files claims from a paper on the Evidence Shelf, only those ticked', async ({ page }) => {
+  const claims = {
+    items: [
+      {
+        kind: 'claim',
+        text: 'Drs-GFP rises after infection.',
+        quote: 'Drs-GFP rose five-fold.',
+        page: 1,
+        subjects: ['Toll'],
+      },
+      {
+        kind: 'method',
+        text: 'Flies were infected by pricking.',
+        quote: 'We pricked flies.',
+        page: 1,
+        subjects: [],
+      },
+    ],
+  };
+  await page.route('https://api.anthropic.com/**', async (route: Route) => {
+    if (route.request().method() === 'OPTIONS') {
+      await route.fulfill({ status: 204, headers: CORS });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      headers: { ...CORS, 'content-type': 'text/event-stream' },
+      body: sse([{ tool: 'give_answer', id: 'toolu_1', input: claims }]),
+    });
+  });
+
+  await page.goto('/');
+  await page.evaluate(async () => {
+    const memory = window.__benchworkMemory;
+    if (!memory) throw new Error('Use the memory platform');
+    memory.addFolder('C:/Vault', {
+      '.benchwork/config.json':
+        '{"version":1,"modules":{"ai":{"enabled":true},"handwriting":{"enabled":true},"references":{"enabled":true}}}',
+      'Papers/Toll reporter.pdf': [
+        '%PDF-1.4',
+        '1 0 obj <</Type /Catalog /Pages 2 0 R>> endobj',
+        '2 0 obj <</Type /Pages /Kids [3 0 R] /Count 1>> endobj',
+        '3 0 obj <</Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R>> endobj',
+        '4 0 obj <</Length 27>> stream',
+        '0 0 1 rg 50 50 100 100 re f',
+        'endstream endobj',
+        'trailer <</Root 1 0 R>>',
+        '%%EOF',
+      ].join('\n'),
+    });
+    await memory.secureWrite('ai.api-key', JSON.stringify('sk-ant-e2e'));
+    memory.queuePick('C:/Vault');
+  });
+  await page.getByRole('button', { name: 'Open vault', exact: true }).click();
+  const tree = page.getByRole('tree', { name: 'Notebooks' });
+  await tree.getByRole('treeitem', { name: 'Papers' }).click();
+  await tree.getByRole('treeitem', { name: /Toll reporter/ }).click();
+
+  const reading = page.getByRole('toolbar', { name: 'Reading' });
+  await reading.getByRole('button', { name: /More from Morgan/ }).click();
+  await page.getByRole('menuitem', { name: 'Find claims and methods' }).click();
+
+  const suggestion = page.getByRole('region', { name: 'Suggestion' });
+  await suggestion
+    .getByRole('checkbox', { name: /Method, p. 1: Flies were infected by pricking/ })
+    .uncheck();
+  await suggestion.getByRole('button', { name: 'Send to the Evidence Shelf' }).click();
+  await expect(suggestion.getByText(/Done: Send to the Evidence Shelf/)).toBeVisible();
+
+  const notes = await page.evaluate(() =>
+    Object.entries(window.__benchworkMemory?.snapshot() ?? {}).filter(([p]) =>
+      p.startsWith('Research/Evidence/'),
+    ),
+  );
+  expect(notes.map(([p]) => p)).toEqual(['Research/Evidence/Drs-GFP rises after infection.md']);
+  expect(notes[0]?.[1]).toContain('[[Papers/Toll reporter.pdf#page=1]]');
+  expect(notes[0]?.[1]).toContain('> Drs-GFP rose five-fold.');
+});
