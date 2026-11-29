@@ -1,5 +1,5 @@
 import { createElement } from 'react';
-import { Sparkles } from 'lucide-react';
+import { GraduationCap, Sparkles } from 'lucide-react';
 import { defineModule } from '@core/api';
 import { AskPanel } from './AskPanel';
 import { sdkSender } from './client';
@@ -7,6 +7,8 @@ import { Conversation } from './conversation';
 import { draftAction, summariseAction } from './pageActions';
 import { SettingsPanel } from './SettingsPanel';
 import { SettingsStore } from './settings';
+import { Viva } from './viva';
+import { VivaView } from './VivaView';
 import { weekRequest } from './week';
 import './ai.css';
 
@@ -44,6 +46,20 @@ export default defineModule({
       run: async () => {
         conversation.start(weekRequest());
         await ctx.views.showWidget('ai.ask');
+      },
+    });
+    // Viva practice: one at a time, kept while the view is moved or hidden.
+    const viva = new Viva(ctx, store, sdkSender(ctx));
+    ctx.onDispose(() => {
+      viva.stop();
+    });
+    ctx.views.registerPageView({
+      id: 'ai.viva',
+      title: 'Viva practice',
+      render: () => createElement(VivaView, { ctx, viva, settings: store }),
+      tool: {
+        icon: createElement(GraduationCap, { size: 18, strokeWidth: 1.75, 'aria-hidden': true }),
+        hint: 'Examiner questions from your chapters, with feedback',
       },
     });
     ctx.views.registerSettingsPanel({

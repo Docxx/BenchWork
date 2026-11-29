@@ -359,6 +359,26 @@ Built in phase four step four:
   sources and licence, and that only gene IDs are sent.
 - UK spelling, "orthologue", in what people see.
 
+Built in phase four step six:
+
+- **Viva practice**, a tool in the sidebar while Morgan is on. Choose chapters and other
+  sources (any pages and PDFs Morgan may read, up to 200,000 characters each and 500,000
+  together), the examiner (supportive, typical or tough) and the length (5, 10 or 15 main
+  questions).
+- The chapters go once, with a cache mark, so every later turn reads them from the cache.
+  Each examiner turn comes through an `ask_question` tool (what is said, main or follow-up,
+  and where in the thesis it comes from), and the answer goes back as that tool's result. At
+  most two follow-ups on a main question; after the last main question, the examiner may
+  follow up once or stop.
+- **Finish and get feedback** at any time, counting an answer typed but not sent. Feedback
+  comes through a `give_feedback` tool and is written to `Morgan/<date> Viva practice.md`:
+  overall, weak points, then each question and answer quoted exactly as they were, with what
+  was strong, what was weak and what to reread, sources linked. With Study Arcade on, Make
+  flashcards on that page turns weak points into cards.
+- Spend is counted each turn and the monthly limit stops a viva from starting or going on. A
+  failed turn keeps the question, so the answer can be sent again. Typed answers only until
+  voice is decided.
+
 ## How it works
 
 ```

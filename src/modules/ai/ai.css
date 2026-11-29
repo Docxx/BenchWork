@@ -232,3 +232,106 @@
 .ai-pick input {
   margin-top: 0.2rem;
 }
+
+/* Viva practice */
+.viva-view {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.viva-head {
+  display: flex;
+  justify-content: flex-end;
+  min-height: 1.25rem;
+}
+
+.viva-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+.viva-card h2,
+.viva-card h3 {
+  margin: 0.5rem 0 0;
+}
+
+.viva-sources {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+}
+
+.viva-sources li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.viva-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.viva-options label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.viva-turns {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.viva-turns li.follow-up {
+  margin-left: 1.25rem;
+}
+
+.viva-said {
+  margin: 0;
+  font-weight: 600;
+}
+
+.viva-turns .hint {
+  margin: 0.2rem 0 0;
+}
+
+.viva-answer {
+  margin: 0.5rem 0 0;
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+  white-space: pre-wrap;
+}
+
+.viva-reply {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.viva-reply textarea {
+  width: 100%;
+  font: inherit;
+}
+
+.viva-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}

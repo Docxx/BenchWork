@@ -40,6 +40,8 @@ export async function attachmentBlocks(
   attachments: readonly AssistantAttachment[],
   settings: AiSettings,
   book: SourceBook,
+  /** The most of each page sent, in characters. */
+  pageLimit: number = PAGE_LIMIT,
 ): Promise<{ blocks: BetaContentBlockParam[]; lines: string[] }> {
   const blocks: BetaContentBlockParam[] = [];
   const lines: string[] = [];
@@ -63,7 +65,7 @@ export async function attachmentBlocks(
     } else if (item.kind === 'page') {
       const whole = (await ctx.vault.readText(item.path)).replace(FRONTMATTER, '');
       const text =
-        whole.length > PAGE_LIMIT ? `${whole.slice(0, PAGE_LIMIT)}\n\n(The page goes on.)` : whole;
+        whole.length > pageLimit ? `${whole.slice(0, pageLimit)}\n\n(The page goes on.)` : whole;
       blocks.push({
         type: 'document',
         source: { type: 'text', media_type: 'text/plain', data: text === '' ? '(empty)' : text },

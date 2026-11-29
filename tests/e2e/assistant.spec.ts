@@ -929,3 +929,91 @@ test('makes flashcards from a page into a new study set, only those ticked', asy
   expect(set).toContain('[[Lab/Toll#Reporter]]');
   expect(set).not.toContain('Which adaptor');
 });
+
+test('practises a viva from a chapter and saves the feedback page', async ({ page }) => {
+  const sent: { messages: unknown[]; system: unknown }[] = [];
+  const turn = (id: string, input: object, name = 'ask_question') =>
+    sse([{ tool: name, id, input }]);
+  const replies = [
+    turn('t1', { say: 'Why did you choose Drs-GFP?', kind: 'main', from: 'Chapter 3 [S1]' }),
+    turn('t2', {
+      say: 'Thank you. What else could raise Drs-GFP?',
+      kind: 'follow-up',
+      from: 'Chapter 3 [S1]',
+    }),
+    turn(
+      't3',
+      {
+        overall: 'Clear on the reporter, thin on alternatives.',
+        items: [
+          { question: 1, strong: 'Knew the reporter.', weak: '', reread: '' },
+          { question: 2, strong: '', weak: 'No other causes named.', reread: 'Chapter 3 [S1]' },
+        ],
+        weak_points: ['Name other causes of Drs induction.'],
+      },
+      'give_feedback',
+    ),
+  ];
+  await page.route('https://api.anthropic.com/**', async (route: Route) => {
+    if (route.request().method() === 'OPTIONS') {
+      await route.fulfill({ status: 204, headers: CORS });
+      return;
+    }
+    sent.push(route.request().postDataJSON() as (typeof sent)[number]);
+    await route.fulfill({
+      status: 200,
+      headers: { ...CORS, 'content-type': 'text/event-stream' },
+      body: replies[sent.length - 1] ?? sse([{ text: 'No more.' }]),
+    });
+  });
+
+  await page.goto('/');
+  await page.evaluate(async () => {
+    const memory = window.__benchworkMemory;
+    if (!memory) throw new Error('Use the memory platform');
+    memory.addFolder('C:/Vault', {
+      '.benchwork/config.json': '{"version":1,"modules":{"ai":{"enabled":true}}}',
+      'Thesis/Chapter 3.md': '# Chapter 3\n\nWe used Drs-GFP as a readout of Toll signalling.\n',
+    });
+    await memory.secureWrite('ai.api-key', JSON.stringify('sk-ant-e2e'));
+    memory.queuePick('C:/Vault');
+  });
+  await page.getByRole('button', { name: 'Open vault', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Vault' })
+    .getByRole('button', { name: 'Viva practice', exact: true })
+    .click();
+
+  await page.getByRole('button', { name: 'Add a chapter or source' }).click();
+  await page
+    .getByRole('dialog', { name: 'Add a chapter or source' })
+    .getByRole('button', { name: /Chapter 3/ })
+    .click();
+  await page.getByRole('button', { name: 'Start the viva' }).click();
+
+  await expect(page.getByText('Why did you choose Drs-GFP?')).toBeVisible();
+  await expect(page.getByText('Question 1 of 10')).toBeVisible();
+  expect(JSON.stringify(sent[0]?.messages)).toContain('We used Drs-GFP');
+  expect(JSON.stringify(sent[0]?.system)).toContain('examiner');
+
+  await page
+    .getByRole('textbox', { name: 'Your answer' })
+    .fill('It reads out Toll in the fat body.');
+  await page.getByRole('button', { name: 'Answer', exact: true }).click();
+  await expect(page.getByText('What else could raise Drs-GFP?')).toBeVisible();
+  await expect(page.getByText('Follow-up on question 1')).toBeVisible();
+  await page.getByRole('textbox', { name: 'Your answer' }).fill('Infection.');
+  await page.getByRole('button', { name: 'Finish and get feedback' }).click();
+
+  await expect(page.getByText('Your feedback is saved in the Morgan folder.')).toBeVisible();
+  const saved = await page.evaluate(() =>
+    Object.entries(window.__benchworkMemory?.snapshot() ?? {}).find(
+      ([p]) => p.startsWith('Morgan/') && p.endsWith('Viva practice.md'),
+    ),
+  );
+  expect(saved?.[1]).toContain('> It reads out Toll in the fat body.');
+  expect(saved?.[1]).toContain('> Infection.');
+  expect(saved?.[1]).toContain('Weak: No other causes named.');
+  await page.getByRole('button', { name: 'Open the feedback' }).click();
+  await expect(page.getByRole('textbox', { name: 'Page title' })).toHaveValue(/Viva practice/);
+});
