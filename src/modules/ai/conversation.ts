@@ -64,6 +64,8 @@ export interface AskExtras {
   label?: string;
   /** Shown instead of a long question. */
   brief?: string;
+  /** How to go about it: sent after the question, never shown. */
+  guidance?: string;
   attach?: readonly AssistantAttachment[];
   answer?: AssistantRequest['answer'];
 }
@@ -182,6 +184,7 @@ export class Conversation {
     const extras: AskExtras = {
       label: request.label,
       ...(request.brief !== undefined ? { brief: request.brief } : {}),
+      ...(request.guidance !== undefined ? { guidance: request.guidance } : {}),
       ...(request.attach ? { attach: request.attach } : {}),
       ...(request.answer ? { answer: request.answer } : {}),
     };
@@ -259,7 +262,11 @@ export class Conversation {
           `\n\nWhen you have ${extras.answer.describe}, give it by calling the ${ANSWER_TOOL} tool once. Do not also write it out as text: a short note on anything the person should check is enough.`,
         );
       }
-      this.pushUser([...blocks, { type: 'text', text: `${opening.join(' ')}\n\n${asked}` }]);
+      const guidance = extras.guidance !== undefined ? `\n\n${extras.guidance}` : '';
+      this.pushUser([
+        ...blocks,
+        { type: 'text', text: `${opening.join(' ')}\n\n${asked}${guidance}` },
+      ]);
       const { text, handed, suggestion } = await this.run(
         settings,
         this.send(key),

@@ -511,3 +511,76 @@ test('files claims from a paper on the Evidence Shelf, only those ticked', async
   expect(notes[0]?.[1]).toContain('[[Papers/Toll reporter.pdf#page=1]]');
   expect(notes[0]?.[1]).toContain('> Drs-GFP rose five-fold.');
 });
+
+test('summarises a page from its top bar, and drafts from what the person types', async ({
+  page,
+}) => {
+  const sent: { messages: { content: unknown }[] }[] = [];
+  const replies = [
+    sse([
+      {
+        tool: 'give_answer',
+        id: 'toolu_1',
+        input: { summary: 'Crosses are planned.\n\n- Monday: set up' },
+      },
+    ]),
+    sse([{ tool: 'give_answer', id: 'toolu_2', input: { draft: 'Flies were reared at 25 °C.' } }]),
+  ];
+  await page.route('https://api.anthropic.com/**', async (route: Route) => {
+    if (route.request().method() === 'OPTIONS') {
+      await route.fulfill({ status: 204, headers: CORS });
+      return;
+    }
+    sent.push(route.request().postDataJSON() as (typeof sent)[number]);
+    await route.fulfill({
+      status: 200,
+      headers: { ...CORS, 'content-type': 'text/event-stream' },
+      body: replies[sent.length - 1] ?? sse([{ text: 'No more.' }]),
+    });
+  });
+
+  await page.goto('/');
+  await page.evaluate(async () => {
+    const memory = window.__benchworkMemory;
+    if (!memory) throw new Error('Use the memory platform');
+    memory.addFolder('C:/Vault', {
+      '.benchwork/config.json': '{"version":1,"modules":{"ai":{"enabled":true}}}',
+      'Lab/Plan.md': '# Plan\n\nCrosses next week.\n',
+    });
+    await memory.secureWrite('ai.api-key', JSON.stringify('sk-ant-e2e'));
+    memory.queuePick('C:/Vault');
+  });
+  await page.getByRole('button', { name: 'Open vault', exact: true }).click();
+  const tree = page.getByRole('tree', { name: 'Notebooks' });
+  await tree.getByRole('treeitem', { name: 'Lab' }).click();
+  await tree.getByRole('treeitem', { name: 'Plan' }).click();
+  await expect(page.getByRole('textbox', { name: 'Page title' })).toHaveValue('Plan');
+  const saved = () =>
+    page.evaluate(() => window.__benchworkMemory?.snapshot()['Lab/Plan.md'] ?? '');
+
+  await page.getByRole('button', { name: 'Summarise this page' }).click();
+  const panel = page.getByRole('region', { name: 'Morgan' });
+  // The page went with the question, but the panel shows only a short line.
+  await expect(panel.getByText('Summarise "Plan".')).toBeVisible();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(JSON.stringify(sent[0]?.messages[0]?.content)).toContain('Crosses next week.');
+  await panel.getByRole('button', { name: 'Add to the top of the page' }).click();
+  await expect.poll(saved).toContain('> **Summary**');
+  expect(await saved()).toMatch(/# Plan\n\n> \*\*Summary\*\*\n>\n> Crosses are planned\./);
+  expect(await saved()).toContain('Crosses next week.');
+
+  // Drafting waits for the person to say what to draft.
+  await page.getByRole('button', { name: 'More from Morgan' }).click();
+  await page.getByRole('menuitem', { name: 'Draft from my notes…' }).click();
+  const box = panel.getByRole('textbox', { name: 'Question' });
+  await expect(box).toHaveValue('Draft ');
+  expect(sent).toHaveLength(1);
+  await box.fill('Draft the rearing conditions');
+  await panel.getByRole('button', { name: 'Ask', exact: true }).click();
+  await panel.getByRole('button', { name: 'Add to the end of this page' }).click();
+  await expect.poll(saved).toContain('Flies were reared at 25 °C.');
+  await expect.poll(() => sent.length).toBe(2);
+  const asked = JSON.stringify(sent[1]?.messages);
+  expect(asked).toContain('Draft the rearing conditions');
+  expect(asked).toContain('Never make up a key');
+});

@@ -109,7 +109,8 @@ architecture is in [SPEC.md](SPEC.md) and feature guides are in `docs/`.
 - [x] Reading and bench tools and options: PDF summaries, what my notes say, Fly room, References and Protocol Runner tools, check a cross, stocks for a line plan, compare runs, branches from my notes
 - [x] Evidence Shelf and comparing papers with Morgan (step five)
 - [ ] Page summary and Meetings options
-- [ ] Writing and planning: drafts with library citations, citation check, meeting prep, action items to Tasks
+- [x] Writing step one: Morgan on pages, Summarise this page, Draft from my notes with library citations
+- [ ] Writing and planning: citation check, outline from a map, meeting prep, action items to Tasks, weekly summary
 - [ ] Meaning search, only if keyword search proves not enough
 - [ ] Checked on the PC and the tablet
 

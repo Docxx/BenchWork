@@ -108,6 +108,22 @@ Built in phase two step five, on the PDF reader (from References):
 - **Weekly summary:** on request, a short summary of the week: flips due, runs left open,
   papers unread, deadlines. Never sent or scheduled without being asked.
 
+Built in phase three step one:
+
+- Morgan's options for a page sit in the page's top bar, beside the page buttons, and show
+  only while Morgan is on (core draws them, as it does for drawings).
+- **Summarise this page** sends the page (up to 40,000 characters, never from a private
+  folder) and suggests a summary: **Add to the top of the page** puts it in a quote box headed
+  **Summary** after the title, replacing an earlier one, or **Add as a new page**.
+- **Draft from my notes…** opens the question box with "Draft " for the person to finish (an
+  option with `typeFirst`). How to draft goes with the question but is never shown
+  (`guidance`): from the person's notes only, citing only keys from their library as
+  `[@key]`, with `[to check: …]` for gaps. Keys not in the library, checked with the
+  References module's own tool, are listed to check. **Add to the end of this page** or **Add
+  as a new page**.
+- Core: `ctx.app.changePage` changes a page's text safely (an open page is saved first), and
+  `appendToPage` now uses it.
+
 ## How it works
 
 ```

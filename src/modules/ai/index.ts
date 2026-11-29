@@ -4,6 +4,7 @@ import { defineModule } from '@core/api';
 import { AskPanel } from './AskPanel';
 import { sdkSender } from './client';
 import { Conversation } from './conversation';
+import { draftAction, summariseAction } from './pageActions';
 import { SettingsPanel } from './SettingsPanel';
 import { SettingsStore } from './settings';
 import './ai.css';
@@ -32,6 +33,9 @@ export default defineModule({
         await ctx.views.showWidget('ai.ask');
       },
     });
+    // Options on every page, while Morgan is on.
+    ctx.assistant.action(summariseAction(ctx, store));
+    ctx.assistant.action(draftAction(ctx));
     ctx.views.registerSettingsPanel({
       id: 'ai.settings',
       render: () => createElement(SettingsPanel, { ctx, store }),
