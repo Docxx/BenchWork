@@ -30,6 +30,8 @@ export interface AppBridge extends ModuleApp {
   vaultRoot(): string | null;
   /** The pen tools, filters and module tools, for a writing surface a module attaches. */
   inkHooks(): Omit<SurfaceHooks, 'onChange'>;
+  /** Chooses a widget's tab and opens the panel it is in. */
+  showWidget?(id: string): Promise<void>;
 }
 
 export interface ContextDeps {
@@ -60,7 +62,9 @@ type ListKey =
   | 'inkTools'
   | 'inkRecognisers'
   | 'citationProviders'
-  | 'assistantTools';
+  | 'assistantTools'
+  | 'assistantActions'
+  | 'assistantHandlers';
 
 export interface ModuleContextHandle {
   ctx: ModuleContext;
@@ -249,6 +253,14 @@ export function createModuleContext(
           `A widget with id '${spec.id}'`,
         );
       },
+      async showWidget(widgetId) {
+        checkId('Widget', widgetId);
+        const known = deps.contributions.getState().widgets.some((w) => w.id === widgetId);
+        if (!known) throw new Error(`No widget '${widgetId}' is registered`);
+        const bridge = app();
+        if (!bridge.showWidget) throw new Error('Widgets cannot be shown here');
+        await bridge.showWidget(widgetId);
+      },
       registerCalendarSource(spec) {
         checkId('Calendar source', spec.id);
         return contribute(
@@ -332,6 +344,56 @@ export function createModuleContext(
         );
       },
       tools: () => deps.contributions.getState().assistantTools,
+      action(spec) {
+        checkId('Assistant action', spec.id);
+        return contribute(
+          'assistantActions',
+          { ...spec, moduleId: id },
+          (a) => a.id === spec.id,
+          `Assistant action '${spec.id}'`,
+        );
+      },
+      actions(where, target) {
+        const state = deps.contributions.getState();
+        if (state.assistantHandlers.length === 0) return [];
+        return state.assistantActions.filter((a) => {
+          if (a.where !== where) return false;
+          try {
+            return a.shows?.(target) ?? true;
+          } catch {
+            return false;
+          }
+        });
+      },
+      async run(actionId, target, options) {
+        const state = deps.contributions.getState();
+        const handler = state.assistantHandlers[0];
+        const action = state.assistantActions.find((a) => a.id === actionId);
+        if (!handler) throw new Error('Switch on the AI module to use this.');
+        if (!action) throw new Error('That action is no longer available.');
+        const request = await action.ask(target);
+        await handler.run({ ...request, label: action.label, edit: options?.edit === true });
+      },
+      handle(spec) {
+        checkId('Assistant handler', spec.id);
+        return contribute(
+          'assistantHandlers',
+          { ...spec, moduleId: id },
+          () => deps.contributions.getState().assistantHandlers.length > 0,
+          'An assistant handler',
+        );
+      },
+      name: () => deps.contributions.getState().assistantHandlers[0]?.name ?? null,
+      subscribe(listener) {
+        const stop = deps.contributions.subscribe((now, before) => {
+          if (
+            now.assistantActions !== before.assistantActions ||
+            now.assistantHandlers !== before.assistantHandlers
+          )
+            listener();
+        });
+        return track(stop);
+      },
     },
     web: {
       fetch: async (input, init) => {

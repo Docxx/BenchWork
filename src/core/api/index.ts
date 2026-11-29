@@ -77,6 +77,7 @@ export { newStrokeId } from '../ink/inkFile';
 export { isScribble } from '../ink/scratchOut';
 export { AudienceSlide } from '../presentation/AudienceSlide';
 export { NoteText, NoteTextEditor, noteWords, plainTextToMarkdown } from '../ui/NoteText';
+export { AssistantActions } from '../ui/AssistantActions';
 export type { PdfRender } from '../files/pdf';
 export type { PdfDocument };
 
@@ -490,6 +491,12 @@ export interface ModuleViews {
    * Home, under the notebooks, or beside pages.
    */
   registerWidget(spec: WidgetSpec): Disposable;
+  /**
+   * Brings one of the module's own widgets into view: chooses its tab, and
+   * opens the side panel if it is there. A widget in no dock goes to the
+   * right side, top.
+   */
+  showWidget(id: string): Promise<void>;
   /** Marks on the calendar, such as tasks due or planned dates. */
   registerCalendarSource(spec: CalendarSourceSpec): Disposable;
   /** Things with dates for the planner's chart, such as tasks or planned pages. */
@@ -855,10 +862,101 @@ export interface AssistantToolSpec {
   run(input: Record<string, unknown>): Promise<AssistantToolResult>;
 }
 
+/** Something sent to the assistant along with a question. */
+export type AssistantAttachment =
+  | {
+      kind: 'image';
+      /** What it is, for the person and the model: "Handwriting, 3 March". */
+      title: string;
+      /** The vault file it was made from, such as the drawing, so the answer can link to it. */
+      path: string;
+      mediaType: 'image/png' | 'image/jpeg';
+      /** The image, base64 encoded, without a `data:` prefix. */
+      data: string;
+    }
+  | {
+      kind: 'pdf';
+      title: string;
+      /** The PDF in the vault, read when the question is sent. */
+      path: string;
+    };
+
+/** A question for the assistant, made by an action. */
+export interface AssistantRequest {
+  question: string;
+  attach?: AssistantAttachment[];
+  /**
+   * For an answer the module shows itself, such as cards for a mind map:
+   * the assistant answers with JSON matching `schema` (a JSON Schema object
+   * whose objects all set `additionalProperties: false`), and `use` gets it.
+   * Without this the answer is shown in the assistant's panel as usual.
+   */
+  answer?: {
+    /** A few words on what the answer is, for the model: "the lab note". */
+    describe: string;
+    schema: Record<string, unknown>;
+    use(answer: unknown): void | Promise<void>;
+  };
+}
+
+/** What an action is about: a file, and anything more the place hands over. */
+export interface AssistantTarget {
+  path: string;
+  /** Such as a lasso selection or a chosen map. */
+  data?: Record<string, unknown>;
+}
+
+/**
+ * A visible option such as "Summarise with Morgan". It shows, through
+ * `AssistantActions`, only while a module that answers questions (the AI
+ * module) is on; otherwise it is hidden and nothing else changes.
+ */
+export interface AssistantActionSpec {
+  /** Must start with the module id and a dot. */
+  id: string;
+  /** The button's text, short: "Make a lab note". */
+  label: string;
+  /** The place it shows, named by the module that shows it, such as `ink` or `reference`. */
+  where: string;
+  /** Hidden for targets it does not suit. Shown for every target if left out. */
+  shows?(target: AssistantTarget): boolean;
+  /** The question to ask, built when the action is chosen. */
+  ask(target: AssistantTarget): AssistantRequest | Promise<AssistantRequest>;
+}
+
+/** A request on its way to the module that answers it. */
+export interface AssistantRun extends AssistantRequest {
+  /** The action's label, shown as the question's heading. */
+  label: string;
+  /** Let the person change the question before it is sent. */
+  edit: boolean;
+}
+
+/** The module that answers actions' questions. Only one: the first to register. */
+export interface AssistantHandlerSpec {
+  /** Must start with the module id and a dot. */
+  id: string;
+  /** The assistant's name, for menus of several actions: "Morgan". */
+  name: string;
+  run(request: AssistantRun): Promise<void>;
+}
+
 export interface ModuleAssistant {
   register(spec: AssistantToolSpec): Disposable;
   /** Every tool registered by modules that are on. */
   tools(): readonly AssistantToolSpec[];
+  /** Offers a visible option. Hidden while no module answers questions. */
+  action(spec: AssistantActionSpec): Disposable;
+  /** The actions for a place and target that can run now; empty while no module answers. */
+  actions(where: string, target: AssistantTarget): readonly AssistantActionSpec[];
+  /** Runs an action: builds its question and hands it to the answering module. */
+  run(id: string, target: AssistantTarget, options?: { edit?: boolean }): Promise<void>;
+  /** Answers actions' questions. For the AI module. */
+  handle(spec: AssistantHandlerSpec): Disposable;
+  /** The answering assistant's name, or null while none is on. */
+  name(): string | null;
+  /** Called when actions or the answering module come or go. */
+  subscribe(listener: () => void): Disposable;
 }
 
 export interface ModuleStorage {

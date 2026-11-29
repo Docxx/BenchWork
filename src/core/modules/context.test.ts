@@ -260,6 +260,69 @@ describe('module context for the assistant', () => {
     expect(ctx.assistant.tools()).toEqual([]);
   });
 
+  it('shows actions only while a module answers them, and hands their question over', async () => {
+    const platform = new MemoryAdapter({ folders: { 'C:/Vault': { '.benchwork': null } } });
+    const contributions = createContributions();
+    const deps = { platform, device: 'desktop' as const, contributions, logger: quietLogger };
+    const asker = createModuleContext(manifest('notes'), deps);
+    const answerer = createModuleContext(manifest('ai'), deps);
+    const changed = vi.fn();
+    asker.ctx.assistant.subscribe(changed);
+
+    asker.ctx.assistant.action({
+      id: 'notes.summarise',
+      label: 'Summarise',
+      where: 'page',
+      shows: (target) => target.path.endsWith('.md'),
+      ask: (target) => ({ question: `Summarise ${target.path}` }),
+    });
+    expect(() =>
+      asker.ctx.assistant.action({
+        id: 'other.x',
+        label: 'X',
+        where: 'page',
+        ask: () => ({ question: '' }),
+      }),
+    ).toThrow('must start');
+    // No module answers yet, so nothing shows and nothing runs.
+    expect(asker.ctx.assistant.actions('page', { path: 'A.md' })).toEqual([]);
+    expect(asker.ctx.assistant.name()).toBeNull();
+    await expect(asker.ctx.assistant.run('notes.summarise', { path: 'A.md' })).rejects.toThrow(
+      'Switch on',
+    );
+
+    const run = vi.fn(() => Promise.resolve());
+    answerer.ctx.assistant.handle({ id: 'ai.actions', name: 'Morgan', run });
+    expect(() => answerer.ctx.assistant.handle({ id: 'ai.second', name: 'Two', run })).toThrow(
+      'already registered',
+    );
+    expect(asker.ctx.assistant.name()).toBe('Morgan');
+    expect(asker.ctx.assistant.actions('page', { path: 'A.md' }).map((a) => a.id)).toEqual([
+      'notes.summarise',
+    ]);
+    expect(asker.ctx.assistant.actions('page', { path: 'A.pdf' })).toEqual([]);
+    expect(asker.ctx.assistant.actions('ink', { path: 'A.md' })).toEqual([]);
+
+    await asker.ctx.assistant.run('notes.summarise', { path: 'A.md' }, { edit: true });
+    expect(run).toHaveBeenCalledWith({
+      question: 'Summarise A.md',
+      label: 'Summarise',
+      edit: true,
+    });
+
+    // Switching the answering module off hides the action again, and no file changes.
+    answerer.dispose();
+    expect(asker.ctx.assistant.actions('page', { path: 'A.md' })).toEqual([]);
+    expect(changed).toHaveBeenCalledTimes(3);
+  });
+
+  it("brings only the module's own registered widgets into view", async () => {
+    const { ctx } = await setup();
+    ctx.views.registerWidget({ id: 'hello.panel', title: 'Hello', render: () => null });
+    await expect(ctx.views.showWidget('other.panel')).rejects.toThrow('must start');
+    await expect(ctx.views.showWidget('hello.missing')).rejects.toThrow('No widget');
+  });
+
   it('fetches only from the sites in the manifest, over https', async () => {
     const platform = new MemoryAdapter({ folders: { 'C:/Vault': { '.benchwork': null } } });
     const { ctx } = createModuleContext(manifest('hello', { network: ['api.example.com'] }), {

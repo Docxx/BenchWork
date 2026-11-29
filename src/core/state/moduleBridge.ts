@@ -7,6 +7,7 @@ import { pageProperties, parsePage, serialisePage, updateProperties } from '../p
 import type { PageRef, PlatformAdapter } from '../platform';
 import type { AppStore } from './appStore';
 import { parseAppearance } from '../settings/appearance';
+import { DOCK_PLACES, dockContents } from '../settings/layout';
 
 function item(ref: PageRef): VaultItem {
   return { path: ref.path, title: ref.title, type: ref.type, changed: ref.mtime ?? null };
@@ -125,6 +126,19 @@ export function createModuleBridge(store: AppStore, platform: PlatformAdapter): 
         .run();
     },
     openView: (id, param) => state().openModuleView(id, param ?? null),
+    showWidget: async (id) => {
+      const s = state();
+      const shown = dockContents(s.homeLayout().docks, s.widgets);
+      const place = DOCK_PLACES.find((p) => shown[p].includes(id)) ?? 'rightTop';
+      if (shown[place].includes(id)) s.focusDockWidget(place, id);
+      else await s.placeWidget(s.widgets, id, place);
+      if (place === 'left') {
+        if (state().compact) state().setDrawer('sidebar');
+        return;
+      }
+      if (!state().settings.appearance.sidePanel) await state().setAppearance({ sidePanel: true });
+      if (state().compact) state().setDrawer('panel');
+    },
     pageProperties: async (path) => {
       const page = parsePage(await platform.readText(path));
       return page.error === null ? pageProperties(page) : null;

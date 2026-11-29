@@ -1,5 +1,7 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type {
+  AssistantActionSpec,
+  AssistantHandlerSpec,
   AssistantToolSpec,
   CitationProviderSpec,
   CommandSpec,
@@ -96,6 +98,10 @@ export interface ContributionsState {
   citationProviders: CitationProvider[];
   /** Tools modules offer the assistant. */
   assistantTools: (AssistantToolSpec & { moduleId: string })[];
+  /** Visible options that ask the assistant, shown while an answering module is on. */
+  assistantActions: (AssistantActionSpec & { moduleId: string })[];
+  /** At most one: the module that answers actions' questions. */
+  assistantHandlers: (AssistantHandlerSpec & { moduleId: string })[];
   /** Goes up when a module asks for citations to be redrawn. */
   citationVersion: number;
 }
@@ -122,6 +128,8 @@ export function createContributions(): Contributions {
     inkRecognisers: [],
     citationProviders: [],
     assistantTools: [],
+    assistantActions: [],
+    assistantHandlers: [],
     citationVersion: 0,
   }));
 }

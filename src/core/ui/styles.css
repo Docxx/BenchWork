@@ -4823,3 +4823,28 @@ button.program-button:hover {
   color: var(--muted);
   pointer-events: none;
 }
+
+/* The assistant's options, shown only while a module answers questions. */
+.assistant-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+
+button.assistant-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: transparent;
+  border-color: transparent;
+  color: var(--accent);
+  padding: 0.25rem 0.5rem;
+}
+
+button.assistant-action:hover {
+  background: var(--surface);
+}
+
+button.assistant-more {
+  padding: 0.25rem 0.3rem;
+}
