@@ -61,6 +61,8 @@ in Settings > Modules, and switching it off leaves every file as it was.
   results and lists them with sources.
 - PDFs are sent to the model as documents with citations switched on, so each quoted passage
   comes back with its page number and maps straight to a BenchWork PDF link.
+- **Add a paper to a mind map:** a summary, the main findings and the figures, placed on the
+  right branches. See [Paper to mind map](#paper-to-mind-map).
 
 ### Bench and Fly Room
 
@@ -191,15 +193,15 @@ How it works:
 
 First actions to offer:
 
-| Module          | Where             | Actions                                                     |
-| --------------- | ----------------- | ----------------------------------------------------------- |
-| Handwriting     | Ink page, lasso   | Make a lab note (suggestion)                                |
-| References      | Reference details | Summarise this paper; What do my notes say about this?      |
-| Fly Room        | Cross plan, stock | Check this cross plan; Which stocks do I need for this?     |
-| Protocol Runner | Run view          | What went differently last time I ran this?                 |
-| Mind maps       | Canvas menu       | Suggest branches from my notes                              |
-| Pages           | Page menu         | Turn these notes into a summary (suggestion)                |
-| Meetings        | Meeting page      | Prepare for this meeting; Pull out the actions (suggestion) |
+| Module          | Where             | Actions                                                                              |
+| --------------- | ----------------- | ------------------------------------------------------------------------------------ |
+| Handwriting     | Ink page, lasso   | Make a lab note (suggestion)                                                         |
+| References      | Reference details | Summarise this paper; What do my notes say about this?; Add to mind map (suggestion) |
+| Fly Room        | Cross plan, stock | Check this cross plan; Which stocks do I need for this?                              |
+| Protocol Runner | Run view          | What went differently last time I ran this?                                          |
+| Mind maps       | Canvas menu       | Add a paper (suggestion); Suggest branches from my notes                             |
+| Pages           | Page menu         | Turn these notes into a summary (suggestion)                                         |
+| Meetings        | Meeting page      | Prepare for this meeting; Pull out the actions (suggestion)                          |
 
 #### Handwriting to lab note
 
@@ -235,6 +237,41 @@ Cost: one page of handwriting is about 1,500 image tokens plus the answer, a few
 
 Needs from the core: Morgan actions (above), the handwriting module drawing strokes to an
 image, and `ctx.assistant` able to attach an image to a question.
+
+#### Paper to mind map
+
+"Add a paper…" on a mind map (choose a reference), or "Add to mind map…" on a reference
+(choose a map). Shown only while Morgan is on.
+
+What Morgan does:
+
+1. **Reads the paper.** The PDF goes to the model as a document with citations on. It writes a
+   short summary and picks the main findings (three to six), each with its page.
+2. **Finds the figures.** Figures you have already boxed and labelled in the PDF reader come
+   first. For the rest, Morgan is shown page images and suggests a box for each figure and its
+   caption. Each figure is cropped to a PNG in the vault, beside the paper's other files, with
+   its page and box recorded. The PDF itself is never changed.
+3. **Reads the map.** It is sent the map's outline (cards and links, from the mind map
+   module's outline) and says which card each finding and figure belongs under, or suggests a
+   new branch when nothing fits.
+
+Placing: Morgan only names the parent card. The mind map module works out each new card's
+position beside its parent, clear of the cards already there, so the map stays tidy.
+
+What you see is a suggestion:
+
+- New cards appear faded on the map, with Accept all, accept one at a time, or Discard.
+- A paper card (title and short summary) linking to the reference.
+- A card for each finding, with a link to its page.
+- Each figure as an image card beside the finding it supports, with its caption and a link to
+  its page in the PDF.
+- Accepting is one step: a single undo removes the whole addition.
+
+Cost: a 20-page paper is roughly 25 to 30 cents on Opus, about half on Sonnet.
+
+Needs: Morgan actions, image attachments (shared with handwriting to lab note), Morgan reading
+PDFs, the mind map module offering its outline and a "place under this card" function through
+an assistant tool, and suggested cards on the canvas.
 
 ### Model and cost
 
@@ -291,8 +328,8 @@ actions in other modules, plus a way for the core to open the Morgan panel with 
    the conversation loop, core tools, source chips.
 2. **Reading and bench.** PDF summary, methods and claims to the Evidence Shelf, compare
    papers. Fly Room tools: find stock, flips due, check genotype, check line plan. Protocol
-   Runner tools. Morgan actions in other modules, starting with handwriting to lab note, then
-   References, Fly Room and Protocol Runner.
+   Runner tools. Morgan actions in other modules, starting with handwriting to lab note and
+   paper to mind map, then References, Fly Room and Protocol Runner.
 3. **Writing and planning.** Draft from notes with library citations, citation check, outline
    from a mind map, meeting prep, action items to Tasks, weekly summary.
 4. **Meaning search**, if phase one shows keyword search misses too much.
