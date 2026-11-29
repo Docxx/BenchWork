@@ -3237,6 +3237,35 @@ button.ink-delete:hover {
   color: #fff;
 }
 
+/* Options from modules for a drawing, such as "Make a lab note", shown on hover. */
+.ink-options {
+  position: absolute;
+  top: 4px;
+  right: 30px;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+}
+
+.ink-embed:hover .ink-options,
+.ink-options:focus-within {
+  opacity: 1;
+}
+
+button.ink-option {
+  height: 22px;
+  padding: 0 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--bg);
+  color: var(--accent);
+  font: 0.75rem/1 var(--font-ui);
+}
+
+button.ink-option:hover {
+  border-color: var(--accent);
+}
+
 .page-editor[contenteditable='false'] .ink-resize,
 .page-editor[contenteditable='false'] button.ink-delete {
   display: none;
@@ -3340,6 +3369,16 @@ button.quick-capture {
     width: 28px;
     height: 28px;
     opacity: 1;
+  }
+
+  .ink-options {
+    right: 38px;
+    opacity: 1;
+  }
+
+  button.ink-option {
+    height: 28px;
+    border-radius: 14px;
   }
 
   .ink-resize {

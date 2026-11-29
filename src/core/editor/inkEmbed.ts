@@ -1,5 +1,6 @@
 import { emptyInk, inkBounds, type Ink, type InkPoint, type InkStroke } from '../ink/inkFile';
 import { InkSurface, type SurfaceHooks } from '../ink/surface';
+import { embedPath } from '../pages/attachments';
 
 /**
  * `![[attachments/Ink ....ink.json]]`: a drawing in the page. The ink is
@@ -18,6 +19,10 @@ export interface InkAccess {
   shown?: () => void;
   /** Reads the text in strokes, where a module offers it; null where none does. */
   recogniser?: () => ((strokes: readonly InkStroke[]) => Promise<string>) | null;
+  /** Options from modules for a drawing, such as "Make a lab note"; none while none apply. */
+  actions?: (file: string) => readonly { id: string; label: string }[];
+  /** Runs one of `actions`; `edit` lets the person change its question first. */
+  runAction?: (id: string, file: string, edit: boolean) => void;
 }
 
 /** How long after writing stops before the drawing's text is read, in ms. */
@@ -95,7 +100,33 @@ export function inkEmbedView(
     e.preventDefault();
     page.remove();
   });
-  dom.append(host, resize, remove);
+  // Options from modules, such as "Make a lab note", drawn when the pointer comes near.
+  const options = document.createElement('span');
+  options.className = 'ink-options';
+  const file = embedPath(target);
+  const showOptions = () => {
+    const list = file !== null ? (access.actions?.(file) ?? []) : [];
+    options.replaceChildren(
+      ...list.map((action) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'ink-option';
+        button.textContent = action.label;
+        button.title = `${action.label} (hold Shift to change the question first)`;
+        // The drawing would take a press here as the pen starting.
+        button.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+        });
+        button.addEventListener('click', (e) => {
+          e.preventDefault();
+          if (file !== null) access.runAction?.(action.id, file, e.shiftKey);
+        });
+        return button;
+      }),
+    );
+  };
+  dom.addEventListener('pointerenter', showOptions);
+  dom.append(host, resize, remove, options);
 
   let ink: Ink = emptyInk(0, NEW_INK_HEIGHT);
   let surface: InkSurface | null = null;
@@ -144,9 +175,11 @@ export function inkEmbedView(
     }
     ink = loaded;
     show(Math.max(MIN_HEIGHT, loaded.height || NEW_INK_HEIGHT));
+    showOptions();
     surface = new InkSurface(host, loaded.strokes, {
       ...access.hooks,
       ...(page.addText ? { addText: page.addText } : {}),
+      ...(file !== null ? { file } : {}),
       onChange: (written) => {
         // Writing above the top grows the drawing upwards, so nothing is cut off.
         const dy = roomAbove(written);

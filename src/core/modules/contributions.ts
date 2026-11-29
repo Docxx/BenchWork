@@ -1,6 +1,7 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type {
   AssistantActionSpec,
+  AssistantTarget,
   AssistantHandlerSpec,
   AssistantToolSpec,
   CitationProviderSpec,
@@ -132,6 +133,38 @@ export function createContributions(): Contributions {
     assistantHandlers: [],
     citationVersion: 0,
   }));
+}
+
+/** The assistant actions for a place and target that can run now: none while no module answers. */
+export function assistantActionsFor(
+  state: Pick<ContributionsState, 'assistantActions' | 'assistantHandlers'>,
+  where: string,
+  target: AssistantTarget,
+): ContributionsState['assistantActions'] {
+  if (state.assistantHandlers.length === 0) return [];
+  return state.assistantActions.filter((a) => {
+    if (a.where !== where) return false;
+    try {
+      return a.shows?.(target) ?? true;
+    } catch {
+      return false;
+    }
+  });
+}
+
+/** Builds an action's question and hands it to the module that answers. */
+export async function runAssistantAction(
+  state: Pick<ContributionsState, 'assistantActions' | 'assistantHandlers'>,
+  id: string,
+  target: AssistantTarget,
+  edit: boolean,
+): Promise<void> {
+  const handler = state.assistantHandlers[0];
+  const action = state.assistantActions.find((a) => a.id === id);
+  if (!handler) throw new Error('Switch on the AI module to use this.');
+  if (!action) throw new Error('That action is no longer available.');
+  const request = await action.ask(target);
+  await handler.run({ ...request, label: action.label, edit });
 }
 
 /** The handler for a file, by its ending; the longest matching ending wins. */

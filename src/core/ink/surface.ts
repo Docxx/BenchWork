@@ -40,6 +40,8 @@ export interface ToolArea {
   readonly element: HTMLElement;
   /** Puts typed text in the page beside the drawing; missing where there is no page, as on a PDF. */
   readonly addText?: (text: string) => void;
+  /** The drawing's file in the vault, where it has one. */
+  readonly file?: string;
 }
 
 /** A module's tool, such as a lasso. Matches InkToolSpec in the module API. */
@@ -89,6 +91,8 @@ export interface SurfaceHooks {
   tool?: (id: string) => SurfaceTool | null;
   /** Puts typed text in the page beside this ink, where there is one. */
   addText?: (text: string) => void;
+  /** The drawing's file in the vault, where it has one. */
+  file?: string;
 }
 
 /** How long the pen stays still before lifting for a stroke to count as held, in ms. */
@@ -218,6 +222,7 @@ export class InkSurface {
       },
       element: host,
       ...(hooks.addText ? { addText: hooks.addText } : {}),
+      ...(hooks.file !== undefined ? { file: hooks.file } : {}),
     };
     this.listen(host, 'pointerdown', (e) => {
       this.onDown(e);

@@ -1,7 +1,8 @@
 import type { VaultItem } from '../api';
 import { playTimerSound } from '../audio/timerSound';
 import { linkTargetFor, resolveLink, suffixKeys } from '../links/resolve';
-import { dayOf } from '../pages/daily';
+import { dateOf, dayOf } from '../pages/daily';
+import { addUnderHeading } from '../pages/sections';
 import type { AppBridge } from '../modules/context';
 import { pageProperties, parsePage, serialisePage, updateProperties } from '../pages/frontmatter';
 import type { PageRef, PlatformAdapter } from '../platform';
@@ -68,6 +69,11 @@ export function createModuleBridge(store: AppStore, platform: PlatformAdapter): 
         : state().createTypedPage(folder, type, title, content, options?.background),
     openPage: () => state().page?.path ?? null,
     todayPage: () => state().ensureDay(dayOf(new Date())),
+    dayPage: (day) => {
+      const date = dateOf(day);
+      if (date === null) return Promise.reject(new Error(`'${day}' is not a date`));
+      return state().ensureDay(dayOf(date));
+    },
     scheduled: async () => {
       const lists = await Promise.all(
         state().scheduleSources.map((s) => s.items().catch(() => [])),
@@ -102,13 +108,17 @@ export function createModuleBridge(store: AppStore, platform: PlatformAdapter): 
       if (!source) throw new Error('Nothing can move that item: its module may be switched off.');
       await source.move(key, start, end);
     },
-    appendToPage: async (path, markdown) => {
+    appendToPage: async (path, markdown, options) => {
       if (state().page?.path === path) {
         await state().savePageNow();
         if (state().saveState !== 'saved' || state().pageConflict)
           throw new Error('Save the current page before adding linked content.');
       }
       const text = await platform.readText(path);
+      if (options?.under !== undefined) {
+        await platform.writeTextAtomic(path, addUnderHeading(text, options.under, markdown));
+        return;
+      }
       const line = markdown.endsWith('\n') ? markdown : `${markdown}\n`;
       const gap = text === '' || text.endsWith('\n') ? '' : '\n';
       await platform.writeTextAtomic(path, `${text}${gap}${line}`);

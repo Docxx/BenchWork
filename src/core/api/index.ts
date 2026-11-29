@@ -444,10 +444,14 @@ export interface ModuleApp {
   /** Today's daily page, made if there is none yet; null if no vault is open. */
   todayPage(): Promise<string | null>;
   /**
-   * Adds Markdown, such as a checklist line, to the end of a page. An open
-   * page is saved first, and shows the addition straight away.
+   * Adds Markdown, such as a checklist line, to the end of a page, or with
+   * `under` to the end of the section under that `## ` heading (made at the
+   * end of the page if it is not there). An open page is saved first, and
+   * shows the addition straight away.
    */
-  appendToPage(path: string, markdown: string): Promise<void>;
+  appendToPage(path: string, markdown: string, options?: { under?: string }): Promise<void>;
+  /** The daily page for `day` (`YYYY-MM-DD`), made if there is none yet; null if no vault is open. */
+  dayPage(day: string): Promise<string | null>;
   /** Opens a module's full-page view, with an optional parameter such as a page path. */
   openView(id: string, param?: string): Promise<void>;
   /** A page's properties (its frontmatter keys), or null if they cannot be read. */
@@ -657,6 +661,15 @@ export interface ModuleInk {
   attach(element: HTMLElement, options: InkAttachOptions): InkAttachment;
   /** The device's handwriting to text, such as on the tablet; null where there is none. */
   readonly handwriting: HandwritingRecognizer | null;
+  /** A drawing's strokes and any text read from them, or null if the file cannot be read. */
+  read(path: string): Promise<{ strokes: InkStroke[]; recognisedText: string | null } | null>;
+  /**
+   * Strokes drawn as a PNG on white, as they look on a light page, for
+   * sending handwriting to be read. Null when there are no strokes.
+   */
+  picture(
+    strokes: readonly InkStroke[],
+  ): { mediaType: 'image/png'; data: string; width: number; height: number } | null;
   /**
    * Reads the text in drawings on pages, shortly after writing stops; the
    * core saves it in the drawing's file, where search finds it. The first
@@ -730,6 +743,8 @@ export interface InkToolArea {
   readonly element: HTMLElement;
   /** Puts typed text in the page below the drawing; missing where there is no page, as on a PDF. */
   readonly addText?: (text: string) => void;
+  /** The drawing's file in the vault, where it has one. */
+  readonly file?: string;
 }
 
 export interface InkToolSpec {
@@ -895,8 +910,28 @@ export interface AssistantRequest {
     /** A few words on what the answer is, for the model: "the lab note". */
     describe: string;
     schema: Record<string, unknown>;
-    use(answer: unknown): void | Promise<void>;
+    /**
+     * Gets the answer. Returns nothing when the module shows it itself, or a
+     * suggestion for the assistant's panel to show with its choices.
+     */
+    use(
+      answer: unknown,
+    ): AssistantSuggestion | undefined | Promise<AssistantSuggestion | undefined>;
   };
+}
+
+/** An answer shown in the assistant's panel for the person to accept, or not. */
+export interface AssistantSuggestion {
+  /** What would be added, as Markdown. */
+  preview: string;
+  /** Words the person should check, such as handwriting that could not be read. */
+  check?: string[];
+  /** Each choice adds it somewhere; the first is the main one. */
+  choices: {
+    label: string;
+    /** Resolves to the page it went into, which the panel offers to open. */
+    run(): Promise<string | null>;
+  }[];
 }
 
 /** What an action is about: a file, and anything more the place hands over. */

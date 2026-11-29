@@ -15,6 +15,7 @@ import {
   type SlashMenuState,
 } from '../editor/slashCommands';
 import { FRAGMENT } from '../editor/yjsDoc';
+import { assistantActionsFor, runAssistantAction } from '../modules/contributions';
 import type { OpenPage } from '../state/pageSlice';
 import { useApp, useAppStore } from './AppStoreContext';
 import { pageIsDark } from './theme';
@@ -71,6 +72,19 @@ export function PageEditor({ page }: { page: OpenPage }) {
               recogniser: () => {
                 const r = store.getState().inkRecognisers[0];
                 return r ? (strokes) => r.recognise(strokes) : null;
+              },
+              actions: (file) =>
+                assistantActionsFor(store.getState(), 'ink', {
+                  path: file,
+                  data: { page: page.path },
+                }),
+              runAction: (id, file, edit) => {
+                const target = { path: file, data: { page: page.path } };
+                runAssistantAction(store.getState(), id, target, edit).catch((err: unknown) => {
+                  store.setState({
+                    sidebarNotice: err instanceof Error ? err.message : String(err),
+                  });
+                });
               },
             },
           },

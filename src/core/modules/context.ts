@@ -1,6 +1,8 @@
 import type { Disposable, ModuleApp, ModuleContext, ModuleLogger } from '../api';
 import type { CardKind, CardStore } from '../sync/cards';
 import { openPdf } from '../files/pdf';
+import { parseInk } from '../ink/inkFile';
+import { inkPicture } from '../ink/picture';
 import { InkSurface, type SurfaceHooks } from '../ink/surface';
 import { freeName } from '../notebooks/notebookService';
 import { localTimestamp } from '../pages/frontmatter';
@@ -16,6 +18,7 @@ import {
 } from '../platform';
 import { VAULT_DIR } from '../vault/vaultConfig';
 import type { Contributions, ContributionsState } from './contributions';
+import { assistantActionsFor, runAssistantAction } from './contributions';
 import type { ModuleManifest } from './manifest';
 import { defaultAppearance, type Appearance } from '../settings/appearance';
 
@@ -353,27 +356,9 @@ export function createModuleContext(
           `Assistant action '${spec.id}'`,
         );
       },
-      actions(where, target) {
-        const state = deps.contributions.getState();
-        if (state.assistantHandlers.length === 0) return [];
-        return state.assistantActions.filter((a) => {
-          if (a.where !== where) return false;
-          try {
-            return a.shows?.(target) ?? true;
-          } catch {
-            return false;
-          }
-        });
-      },
-      async run(actionId, target, options) {
-        const state = deps.contributions.getState();
-        const handler = state.assistantHandlers[0];
-        const action = state.assistantActions.find((a) => a.id === actionId);
-        if (!handler) throw new Error('Switch on the AI module to use this.');
-        if (!action) throw new Error('That action is no longer available.');
-        const request = await action.ask(target);
-        await handler.run({ ...request, label: action.label, edit: options?.edit === true });
-      },
+      actions: (where, target) => assistantActionsFor(deps.contributions.getState(), where, target),
+      run: (actionId, target, options) =>
+        runAssistantAction(deps.contributions.getState(), actionId, target, options?.edit === true),
       handle(spec) {
         checkId('Assistant handler', spec.id);
         return contribute(
@@ -445,6 +430,17 @@ export function createModuleContext(
     },
     ink: {
       handwriting: deps.platform.handwriting,
+      async read(path) {
+        try {
+          const { ink, error } = parseInk(await deps.platform.readText(path));
+          return error === null
+            ? { strokes: ink.strokes, recognisedText: ink.recognisedText }
+            : null;
+        } catch {
+          return null;
+        }
+      },
+      picture: (strokes) => inkPicture(strokes),
       registerRecogniser(spec) {
         checkId('Recogniser', spec.id);
         return contribute(
@@ -652,6 +648,7 @@ export function createModuleContext(
       openPage: () => app().openPage(),
       insertText: (text, citation) => app().insertText(text, citation),
       todayPage: () => app().todayPage(),
+      dayPage: (day) => app().dayPage(day),
       scheduled: () => app().scheduled(),
       reschedule: (key, start, end) => app().reschedule(key, start, end),
       watchScheduled(listener) {
@@ -660,7 +657,7 @@ export function createModuleContext(
           stop.dispose();
         });
       },
-      appendToPage: (path, markdown) => app().appendToPage(path, markdown),
+      appendToPage: (path, markdown, options) => app().appendToPage(path, markdown, options),
       openView: (viewId, param) => app().openView(viewId, param),
       pageProperties: (path) => app().pageProperties(path),
       setPageProperties: (path, changes) => app().setPageProperties(path, changes),

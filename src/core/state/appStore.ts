@@ -134,6 +134,8 @@ export function createAppStore(
       inkRecognisers,
       citationProviders,
       citationVersion,
+      assistantActions,
+      assistantHandlers,
     }) => {
       store.setState({
         pageViews,
@@ -150,6 +152,8 @@ export function createAppStore(
         settingsPanels,
         citationProviders,
         citationVersion,
+        assistantActions,
+        assistantHandlers,
       });
     },
   );
