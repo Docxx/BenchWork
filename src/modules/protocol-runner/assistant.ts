@@ -3,7 +3,7 @@
  * run in full with each step's day, whether it is done and its notes. Only
  * reads.
  */
-import type { AssistantToolSpec, ModuleContext } from '@core/api';
+import type { AssistantActionSpec, AssistantToolSpec, ModuleContext } from '@core/api';
 import { addDays, loadEntries, stepsOf, text, validDay, type Entry } from '../research/api';
 
 const words = (value: unknown) =>
@@ -95,4 +95,25 @@ export function runTools(ctx: ModuleContext): AssistantToolSpec[] {
       },
     },
   ];
+}
+
+/** "What went differently last time?" on a run. */
+export function compareAction(): AssistantActionSpec {
+  return {
+    id: 'protocol-runner.compare',
+    label: 'What went differently last time?',
+    where: 'run',
+    shows: (target) => target.path.toLowerCase().endsWith('.run.yaml'),
+    ask(target) {
+      const name = (target.path.split('/').pop() ?? target.path).replace(/\.run\.yaml$/i, '');
+      return {
+        brief: `What went differently last time I ran "${name}"?`,
+        question: [
+          `Compare my protocol run "${name}" (${target.path}) with the earlier runs of the same protocol.`,
+          '',
+          'Read this run and the most recent earlier runs with the tools, and any notes they link to. Say what went differently last time: steps changed, added or left out, timing, the protocol version, and what the notes say about problems or results. Then say what to watch for in this run. Keep it short, and say plainly if there is no earlier run.',
+        ].join('\n'),
+      };
+    },
+  };
 }

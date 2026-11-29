@@ -376,3 +376,59 @@ test('adds a paper to a mind map as suggested cards, kept with one click', async
     // The paper and its first finding hang from Toll pathway; the new branch from the paper.
     .toEqual({ cards: 6, waiting: 0, fromToll: 2, figure: true });
 });
+
+test('summarises a paper from the PDF reader, showing a short line for the question', async ({
+  page,
+}) => {
+  const sent: { messages: { content: unknown }[] }[] = [];
+  await page.route('https://api.anthropic.com/**', async (route: Route) => {
+    const request = route.request();
+    if (request.method() === 'OPTIONS') {
+      await route.fulfill({ status: 204, headers: CORS });
+      return;
+    }
+    sent.push(request.postDataJSON() as (typeof sent)[number]);
+    await route.fulfill({
+      status: 200,
+      headers: { ...CORS, 'content-type': 'text/event-stream' },
+      body: sse([{ text: 'It shows **Drs-GFP** reports Toll activity [S1].' }]),
+    });
+  });
+
+  await page.goto('/');
+  await page.evaluate(async () => {
+    const memory = window.__benchworkMemory;
+    if (!memory) throw new Error('Use the memory platform');
+    memory.addFolder('C:/Vault', {
+      '.benchwork/config.json':
+        '{"version":1,"modules":{"ai":{"enabled":true},"handwriting":{"enabled":true},"references":{"enabled":true}}}',
+      'Papers/Toll reporter.pdf': [
+        '%PDF-1.4',
+        '1 0 obj <</Type /Catalog /Pages 2 0 R>> endobj',
+        '2 0 obj <</Type /Pages /Kids [3 0 R] /Count 1>> endobj',
+        '3 0 obj <</Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R>> endobj',
+        '4 0 obj <</Length 27>> stream',
+        '0 0 1 rg 50 50 100 100 re f',
+        'endstream endobj',
+        'trailer <</Root 1 0 R>>',
+        '%%EOF',
+      ].join('\n'),
+    });
+    await memory.secureWrite('ai.api-key', JSON.stringify('sk-ant-e2e'));
+    memory.queuePick('C:/Vault');
+  });
+  await page.getByRole('button', { name: 'Open vault', exact: true }).click();
+  const tree = page.getByRole('tree', { name: 'Notebooks' });
+  await tree.getByRole('treeitem', { name: 'Papers' }).click();
+  await tree.getByRole('treeitem', { name: /Toll reporter/ }).click();
+
+  await page
+    .getByRole('toolbar', { name: 'Reading' })
+    .getByRole('button', { name: 'Summarise this paper' })
+    .click();
+  const panel = page.getByRole('region', { name: 'Morgan' });
+  await expect(panel.getByText('Summarise "Toll reporter".')).toBeVisible();
+  await expect(panel.getByText('Drs-GFP', { exact: true })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Source: Toll reporter' }).first()).toBeVisible();
+  expect(JSON.stringify(sent[0]?.messages[0]?.content)).toContain('"type":"document"');
+});

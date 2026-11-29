@@ -3,7 +3,12 @@
  * work's details. Only reads. A work's literature note, where there is one,
  * is its source, so answers link to it.
  */
-import type { AssistantSource, AssistantToolSpec, ModuleContext } from '@core/api';
+import type {
+  AssistantActionSpec,
+  AssistantSource,
+  AssistantToolSpec,
+  ModuleContext,
+} from '@core/api';
 import { fullReference, searchLibrary, shortLabel, type Reference } from './library';
 import type { LibraryState } from './state';
 
@@ -79,6 +84,39 @@ export function referenceTools(ctx: ModuleContext, library: LibraryState): Assis
           sources: [await sourceOf(ctx, library, ref)],
         };
       },
+    },
+  ];
+}
+
+const paperName = (path: string) => (path.split('/').pop() ?? path).replace(/\.pdf$/i, '');
+
+/** "Summarise this paper" and "What do my notes say about this?" on a PDF. */
+export function paperActions(): AssistantActionSpec[] {
+  const isPdf = (path: string) => path.toLowerCase().endsWith('.pdf');
+  return [
+    {
+      id: 'references.summarise',
+      label: 'Summarise this paper',
+      where: 'pdf',
+      shows: (target) => isPdf(target.path),
+      ask: (target) => ({
+        brief: `Summarise "${paperName(target.path)}".`,
+        question:
+          'Summarise this paper for me: what it asked, how (methods, organisms and key strains or reagents), what it found, and its limits. Give the page for each finding as "p. N". Keep it to a short paragraph and a few "- " points. If it is in my reference library, give its citation key.',
+        attach: [{ kind: 'pdf', title: paperName(target.path), path: target.path }],
+      }),
+    },
+    {
+      id: 'references.myNotes',
+      label: 'What do my notes say about this?',
+      where: 'pdf',
+      shows: (target) => isPdf(target.path),
+      ask: (target) => ({
+        brief: `What do my notes say about "${paperName(target.path)}"?`,
+        question:
+          'What do my notes say about this paper and its topic? Search my vault for its authors, its key terms, genes and strains, and its citation key, and read what you find. Say where my notes agree with it, where they differ or disagree, and what I have not written about yet. Cite my notes, not the paper, except to say what it claims.',
+        attach: [{ kind: 'pdf', title: paperName(target.path), path: target.path }],
+      }),
     },
   ];
 }

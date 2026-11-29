@@ -1,6 +1,6 @@
 // @vitest-environment node
 import type { AssistantToolSpec, ModuleContext } from '@core/api';
-import { flipDue, findStocks, flyTools } from './assistant';
+import { flipDue, findStocks, flyActions, flyTools } from './assistant';
 import { readCross, readStock } from './records';
 import { addDays } from './schedule';
 import { defaultSettings, today, type FlyStore } from './store';
@@ -101,5 +101,38 @@ describe("Fly room's tools for the assistant", () => {
     expect((await run('flyroom.workOutCross', { mother: '', father: 'x' })).text).toBe(
       'Give both parents.',
     );
+  });
+});
+
+describe("Fly room's options for the assistant", () => {
+  const store = {
+    snapshot: () => ({
+      stocks: STOCKS,
+      crosses: CROSSES,
+      lines: [],
+      settings: defaultSettings(),
+      loaded: true,
+    }),
+  } as unknown as FlyStore;
+  const actions = new Map(flyActions(store).map((a) => [a.id, a]));
+
+  it('check a cross with its parents, what is wanted and its next step', async () => {
+    const check = actions.get('flyroom.checkCross');
+    const path = 'Fly room/Crosses/Toll test.flycross.yaml';
+    expect(check?.shows?.({ path })).toBe(true);
+    expect(check?.shows?.({ path: 'Fly room/Stocks/x.flystock.yaml' })).toBe(false);
+    const request = await check?.ask({ path });
+    expect(request?.brief).toBe('Check the cross "Toll test".');
+    expect(request?.question).toContain('Mother: w1118 ; Drs-GFP/CyO ; +');
+    expect(request?.question).toContain('Wanted: Drs-GFP ; Myd88');
+    expect(() => check?.ask({ path: 'Fly room/Crosses/Gone.flycross.yaml' })).toThrow(
+      'could not be found',
+    );
+  });
+
+  it('ask which stocks a line plan needs, only on line plans', () => {
+    const stocks = actions.get('flyroom.stocksForLine');
+    expect(stocks?.shows?.({ path: 'Fly room/Transgenic lines/A.flyline.yaml' })).toBe(true);
+    expect(stocks?.shows?.({ path: 'Fly room/Crosses/A.flycross.yaml' })).toBe(false);
   });
 });

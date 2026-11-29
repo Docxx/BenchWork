@@ -1,6 +1,6 @@
 // @vitest-environment node
 import type { ModuleContext } from '@core/api';
-import { referenceTools } from './assistant';
+import { paperActions, referenceTools } from './assistant';
 import type { Reference } from './library';
 import type { LibraryState } from './state';
 
@@ -50,4 +50,14 @@ describe("the reference library's tools for the assistant", () => {
     expect(out?.text).toContain('https://doi.org/10.1/toll');
     expect(out?.sources).toEqual([{ path: 'references/library.json', title: 'Smith 2019' }]);
   });
+});
+
+it('summarises a PDF, or asks what my notes say about it, sending the paper', async () => {
+  const [summarise, notes] = paperActions();
+  expect(summarise?.shows?.({ path: 'Papers/Toll.pdf' })).toBe(true);
+  expect(summarise?.shows?.({ path: 'Papers/Toll.md' })).toBe(false);
+  const request = await summarise?.ask({ path: 'Papers/Toll.pdf' });
+  expect(request?.brief).toBe('Summarise "Toll".');
+  expect(request?.attach).toEqual([{ kind: 'pdf', title: 'Toll', path: 'Papers/Toll.pdf' }]);
+  expect((await notes?.ask({ path: 'Papers/Toll.pdf' }))?.question).toContain('Cite my notes');
 });

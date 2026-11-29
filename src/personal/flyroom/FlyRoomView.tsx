@@ -81,7 +81,7 @@ export function FlyRoomView({
             </label>
           </div>
         </div>
-        {tab === 'lines' && <LinesTab store={store} />}
+        {tab === 'lines' && <LinesTab ctx={ctx} store={store} />}
         {tab === 'stocks' && (
           <StocksTab
             ctx={ctx}

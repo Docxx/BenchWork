@@ -7,7 +7,8 @@
 import type { AssistantActionSpec, AssistantRequest, DirEntry, ModuleContext } from '@core/api';
 import { isCanvas, parseCanvas, serialiseCanvas, type CanvasDoc } from './canvasFile';
 import { knownFigures } from './figures';
-import { PAPER_SCHEMA, addPaper, mapOutline, parsePaperAnswer } from './paperToMap';
+import { plainText } from './outline';
+import { PAPER_SCHEMA, addCards, addPaper, mapOutline, parsePaperAnswer } from './paperToMap';
 
 export const ADD_PAPER = 'mind-maps.addPaper';
 export const ADD_TO_MAP = 'mind-maps.addToMap';
@@ -159,6 +160,100 @@ export function addToMapAction(ctx: ModuleContext): AssistantActionSpec {
         options: choices(maps, (p) => fileName(p).replace(/\.canvas\.json$/i, '')),
       });
       return map === null ? null : paperRequest(ctx, target.path, map);
+    },
+  };
+}
+
+export const SUGGEST_BRANCHES = 'mind-maps.suggestBranches';
+
+/** What the assistant answers with: branches, each from a note. */
+export const BRANCHES_SCHEMA = {
+  type: 'object',
+  properties: {
+    branches: {
+      type: 'array',
+      description: 'Three to six branches, most useful first.',
+      items: {
+        type: 'object',
+        properties: {
+          text: {
+            type: 'string',
+            description: 'The branch, a short phrase or one plain sentence.',
+          },
+          source: {
+            type: 'string',
+            description: 'The path of the note it comes from, as the tools gave it, or "".',
+          },
+        },
+        required: ['text', 'source'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['branches'],
+  additionalProperties: false,
+};
+
+/** The branches in an answer, with sources only where they look like vault paths. */
+export function parseBranches(value: unknown): { text: string; link: string }[] {
+  const raw =
+    typeof value === 'object' && value !== null
+      ? (value as Record<string, unknown>)['branches']
+      : null;
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((b: unknown) => {
+    if (typeof b !== 'object' || b === null) return [];
+    const row = b as Record<string, unknown>;
+    const text = typeof row['text'] === 'string' ? row['text'].trim() : '';
+    const source = typeof row['source'] === 'string' ? row['source'].trim() : '';
+    const link = source !== '' && !source.startsWith('/') && !source.includes('..') ? source : '';
+    return text === '' ? [] : [{ text, link }];
+  });
+}
+
+/** "Suggest branches from my notes" on a map, for the one card chosen. */
+export function branchesAction(ctx: ModuleContext): AssistantActionSpec {
+  const chosen = (data: Record<string, unknown> | undefined) =>
+    typeof data?.['selected'] === 'string' ? data['selected'] : null;
+  return {
+    id: SUGGEST_BRANCHES,
+    label: 'Suggest branches from my notes',
+    where: 'canvas',
+    shows: (target) => isCanvas(target.path) && chosen(target.data) !== null,
+    async ask(target) {
+      const card = chosen(target.data);
+      const doc = parseCanvas(await ctx.vault.readText(target.path));
+      const item = doc.items.find((i) => i.id === card);
+      if (card === null || !item) throw new Error('Choose one card on the map first.');
+      const title =
+        plainText((item.text ?? '').split('\n').find((l) => l.trim() !== '') ?? '') ||
+        fileName(item.path ?? '') ||
+        'this card';
+      const mapName = fileName(target.path).replace(/\.canvas\.json$/i, '');
+      return {
+        brief: `Suggest branches for "${title}" from my notes.`,
+        question: [
+          `Suggest branches for the card "${title}" (${card}) on my mind map "${mapName}", from my own notes.`,
+          '',
+          'Search and read my notes for what relates to it, and give three to six branches: ideas, questions, results or methods from my notes that belong under it and are not on the map yet. Each one is short, with the path of the note it comes from. Use only what my notes say.',
+          '',
+          'The map now:',
+          mapOutline(doc),
+        ].join('\n'),
+        answer: {
+          describe: 'the branches',
+          schema: BRANCHES_SCHEMA,
+          async use(value) {
+            const branches = parseBranches(value);
+            if (branches.length === 0) throw new Error('No branches came back.');
+            await changeMap(ctx, target.path, (current) =>
+              addCards(current, card, branches, 'your notes'),
+            );
+            await ctx.app.open(target.path);
+            return undefined;
+          },
+        },
+      };
     },
   };
 }

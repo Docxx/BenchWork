@@ -1282,7 +1282,14 @@ function Board({ ctx, path }: { ctx: ModuleContext; path: string }) {
           </div>
         )}
         <div className="canvas-toolbar">
-          <AssistantActions ctx={ctx} where="canvas" target={{ path }} />
+          <AssistantActions
+            ctx={ctx}
+            where="canvas"
+            target={{
+              path,
+              data: selectedCards.length === 1 ? { selected: selectedCards[0]?.id } : {},
+            }}
+          />
           <button
             type="button"
             title={

@@ -8,7 +8,7 @@ import { LibraryPanel } from './LibraryPanel';
 import { LibraryBrowser } from './LibraryBrowser';
 import { openNote, referenceType } from './notes';
 import { ReferencesSettings } from './SettingsPanel';
-import { referenceTools } from './assistant';
+import { paperActions, referenceTools } from './assistant';
 import { LibraryState } from './state';
 import { ZoteroConnection } from './zoteroAccount';
 import { ReadingDesk, HighlightToMap } from './ReadingDesk';
@@ -32,6 +32,7 @@ export default defineModule({
     const library = new LibraryState(ctx);
     // What Morgan can look up in the library, while it is on.
     for (const tool of referenceTools(ctx, library)) ctx.assistant.register(tool);
+    for (const action of paperActions()) ctx.assistant.action(action);
     const zotero = new ZoteroConnection(ctx, library);
     ctx.views.registerPageView({
       id: 'references.branchOutline',

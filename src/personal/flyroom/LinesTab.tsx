@@ -1,3 +1,4 @@
+import { AssistantActions, type ModuleContext } from '@core/api';
 import { Check, Circle, CircleDot, ArrowRight } from 'lucide-react';
 import { useState } from 'react';
 import {
@@ -151,7 +152,7 @@ function StepEditor({
   );
 }
 
-export function LinesTab({ store }: { store: FlyStore }) {
+export function LinesTab({ ctx, store }: { ctx: ModuleContext; store: FlyStore }) {
   const { lines, stocks, loaded } = useFly(store);
   const [selected, select] = useState('');
   const [draft, edit] = useState<LinePlan | null>(null);
@@ -384,6 +385,7 @@ export function LinesTab({ store }: { store: FlyStore }) {
           {plan ? (
             <>
               <h3>{plan.name}</h3>
+              <AssistantActions ctx={ctx} where="flyline" target={{ path: plan.path }} />
               <p role="status">
                 {plan.template
                   ? 'Reusable template'

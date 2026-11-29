@@ -3,7 +3,12 @@
  * the progeny of a cross, and transgenic line plans. Every tool only reads;
  * Morgan suggests, and the person changes records in Fly room.
  */
-import type { AssistantToolResult, AssistantToolSpec, ModuleContext } from '@core/api';
+import type {
+  AssistantActionSpec,
+  AssistantToolResult,
+  AssistantToolSpec,
+  ModuleContext,
+} from '@core/api';
 import { cross, formatGenotype, parseGenotype, percent } from './genetics';
 import { scheduleLine } from './lines';
 import type { Cross, Stock } from './records';
@@ -275,7 +280,52 @@ export function flyTools(ctx: ModuleContext, store: FlyStore): AssistantToolSpec
   ];
 }
 
-/** Gives Morgan Fly room's tools; harmless while no assistant is on. */
+/** "Check this cross" on a cross, and "Which stocks do I need?" on a line plan. */
+export function flyActions(store: FlyStore): AssistantActionSpec[] {
+  return [
+    {
+      id: 'flyroom.checkCross',
+      label: 'Check this cross',
+      where: 'flycross',
+      shows: (target) => target.path.toLowerCase().endsWith('.flycross.yaml'),
+      ask(target) {
+        const found = store.snapshot().crosses.find((c) => c.path === target.path);
+        if (!found) throw new Error('This cross could not be found.');
+        return {
+          brief: `Check the cross "${found.name}".`,
+          question: [
+            'Check this fly cross of mine before I set it up or go on with it:',
+            '',
+            crossSummary(found, store.snapshot().settings.timings),
+            '',
+            "Work out the cross with the tools, using the parents' stocks where they are named. Say whether it gives the flies wanted, and how to pick them out by their markers. Flag any problems, with the reason: a balancer or marker that cannot be followed, a lethal combination, a transgene or allele on a different chromosome than in the stock records, or timing. If it looks right, say so briefly. Do not change anything; say what you suggest.",
+          ].join('\n'),
+        };
+      },
+    },
+    {
+      id: 'flyroom.stocksForLine',
+      label: 'Which stocks do I need?',
+      where: 'flyline',
+      shows: (target) => target.path.toLowerCase().endsWith('.flyline.yaml'),
+      ask(target) {
+        const plan = store.snapshot().lines.find((l) => l.path === target.path);
+        if (!plan) throw new Error('This line plan could not be found.');
+        return {
+          brief: `Which stocks does "${plan.name}" need?`,
+          question: [
+            `Which fly stocks do I need for my transgenic line plan "${plan.name}"?`,
+            '',
+            'Read the plan with the line plan tool. For each step, list the flies to collect and the stock in my collection each should come from, with where it is kept and when it is next due a flip. Say plainly which needed stocks I do not have, and any that are dead, weak or in quarantine.',
+          ].join('\n'),
+        };
+      },
+    },
+  ];
+}
+
+/** Gives Morgan Fly room's tools and options; harmless while no assistant is on. */
 export function registerFlyTools(ctx: ModuleContext, store: FlyStore): void {
   for (const tool of flyTools(ctx, store)) ctx.assistant.register(tool);
+  for (const action of flyActions(store)) ctx.assistant.action(action);
 }

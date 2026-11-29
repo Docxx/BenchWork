@@ -1,3 +1,4 @@
+import { AssistantActions } from '@core/api';
 import { useState } from 'react';
 import type { ModuleContext } from '@core/api';
 import {
@@ -284,6 +285,7 @@ function RunTools({
       <section className="workflow-box" aria-label="Repeat and compare">
         <h3>Repeat and compare</h3>
         <div className="actions">
+          <AssistantActions ctx={ctx} where="run" target={{ path: entry.path }} />
           <button
             disabled={busy}
             onClick={() => {

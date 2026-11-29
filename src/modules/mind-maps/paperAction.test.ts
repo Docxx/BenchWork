@@ -1,7 +1,14 @@
 // @vitest-environment node
 import type { ModuleContext } from '@core/api';
 import { parseCanvas, serialiseCanvas } from './canvasFile';
-import { addPaperAction, addToMapAction, paperRequest, takeChanges } from './paperAction';
+import {
+  addPaperAction,
+  addToMapAction,
+  branchesAction,
+  paperRequest,
+  parseBranches,
+  takeChanges,
+} from './paperAction';
 
 const MAP = serialiseCanvas({
   version: 1,
@@ -138,5 +145,44 @@ describe('adding a paper to a map', () => {
     await expect(
       Promise.resolve(addToMapAction(fakeCtx({}, null).ctx).ask({ path: 'a.pdf' })),
     ).rejects.toThrow('Make a canvas first');
+  });
+});
+
+describe('branches from my notes', () => {
+  it('reads branches, keeping only safe note paths', () => {
+    expect(
+      parseBranches({
+        branches: [
+          { text: ' Spätzle cleavage ', source: 'Lab/Spz.md' },
+          { text: 'Odd', source: '../secret.md' },
+          { text: '', source: 'x.md' },
+        ],
+      }),
+    ).toEqual([
+      { text: 'Spätzle cleavage', link: 'Lab/Spz.md' },
+      { text: 'Odd', link: '' },
+    ]);
+  });
+
+  it('shows for one chosen card, and suggests cards under it', async () => {
+    const { ctx, vault, opened } = fakeCtx({ 'Maps/Immunity.canvas.json': MAP }, null);
+    const action = branchesAction(ctx);
+    expect(action.shows?.({ path: 'Maps/Immunity.canvas.json', data: {} })).toBe(false);
+    const target = { path: 'Maps/Immunity.canvas.json', data: { selected: 'toll' } };
+    expect(action.shows?.(target)).toBe(true);
+    const request = await action.ask(target);
+    expect(request?.brief).toBe('Suggest branches for "Toll pathway" from my notes.');
+    await request?.answer?.use({
+      branches: [
+        { text: 'Spätzle cleavage', source: 'Lab/Spz.md' },
+        { text: 'Necrotic', source: '' },
+      ],
+    });
+    const doc = parseCanvas(vault.get('Maps/Immunity.canvas.json') ?? '');
+    const added = doc.items.filter((i) => i['suggested'] !== undefined);
+    expect(added.map((i) => i.text)).toEqual(['Spätzle cleavage', 'Necrotic']);
+    expect(added[0]?.['link']).toBe('Lab/Spz.md');
+    expect(doc.links.filter((l) => l.from === 'toll')).toHaveLength(2);
+    expect(opened).toEqual(['Maps/Immunity.canvas.json']);
   });
 });

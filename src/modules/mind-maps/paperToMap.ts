@@ -390,6 +390,45 @@ export function addPaper(
   };
 }
 
+export const IDEA_SIZE = { width: 240, height: 110 };
+
+/**
+ * The map with new cards suggested under one card, such as branches from
+ * the person's notes, each linking to the note it came from.
+ */
+export function addCards(
+  doc: CanvasDoc,
+  parent: string,
+  cards: readonly { text: string; link: string }[],
+  from: string,
+  batch: string = newId(),
+): CanvasDoc {
+  const mark = { suggested: batch, suggestedFrom: from };
+  const under = doc.items.some((i) => i.id === parent) ? parent : null;
+  const planned: Planned[] = cards.map((c) => ({
+    item: {
+      ...mark,
+      id: newId(),
+      kind: 'text',
+      text: c.text,
+      ...(c.link !== '' ? { link: c.link } : {}),
+      x: 0,
+      y: 0,
+      ...IDEA_SIZE,
+    },
+    parent: under,
+  }));
+  const links: CanvasLink[] =
+    under === null
+      ? []
+      : planned.map((p) => ({ id: newId(), from: under, to: p.item.id, ...mark }));
+  return {
+    ...doc,
+    items: [...doc.items, ...layOut(doc.items, planned)],
+    links: [...doc.links, ...links],
+  };
+}
+
 /** Suggested cards waiting on the map: how many, and the papers they came from. */
 export function waiting(doc: CanvasDoc): { count: number; from: string[] } {
   const cards = doc.items.filter((i) => i['suggested'] !== undefined);

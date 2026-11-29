@@ -158,6 +158,18 @@ First tools to offer:
 | Tasks           | open tasks, add task (suggestion)                                      |
 | Meetings        | last meeting with a person, actions from a meeting                     |
 
+Built in phase two step four:
+
+| Module          | Tools (all read only)                                                 |
+| --------------- | --------------------------------------------------------------------- |
+| Fly room        | find stocks, stocks due a flip, crosses, work out a cross, line plans |
+| References      | find references (with keys to cite), reference details                |
+| Protocol Runner | runs, one run in full (each step's day, whether done, notes)          |
+
+"Work out a cross" uses Fly room's own genetics with its markers and balancers, so Morgan
+reports the same progeny, shares and deaths as the cross planner, rather than working them out
+itself. Tasks and Meetings tools wait for phase three.
+
 ### Morgan actions in other modules
 
 Tools are invisible: Morgan uses them when answering. Modules can also offer visible options,
@@ -217,6 +229,13 @@ First actions to offer:
 | Mind maps       | Canvas menu       | Add a paper (suggestion); Suggest branches from my notes                             |
 | Pages           | Page menu         | Turn these notes into a summary (suggestion)                                         |
 | Meetings        | Meeting page      | Prepare for this meeting; Pull out the actions (suggestion)                          |
+
+Built in phase two step four, besides handwriting and papers to maps: Summarise this paper and
+What do my notes say about this? on the PDF reader (from References); Check this cross on a
+cross and Which stocks do I need? on a line plan (Fly room); What went differently last time?
+on a run (Protocol Runner); and Suggest branches from my notes on a map with one card chosen,
+whose branches come back as suggested cards linking to their notes. Page summary and Meetings
+options are still to come.
 
 #### Handwriting to lab note
 

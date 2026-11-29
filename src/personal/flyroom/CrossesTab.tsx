@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AssistantActions } from '@core/api';
 import type { ModuleContext } from '@core/api';
 import { GenotypeView } from './GenotypeView';
 import { emptyPlan, type Plan } from './PlannerTab';
@@ -49,6 +50,7 @@ function CrossEditor({
       <div className="fly-editor-head">
         <h3>{cross.name}</h3>
         <span className="fly-spacer" />
+        <AssistantActions ctx={ctx} where="flycross" target={{ path: cross.path }} />
         <button
           type="button"
           className="quiet"
