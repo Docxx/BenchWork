@@ -108,16 +108,18 @@ architecture is in [SPEC.md](SPEC.md) and feature guides are in `docs/`.
 - [x] Paper to mind map: summary, findings and figures suggested on the right branches
 - [x] Reading and bench tools and options: PDF summaries, what my notes say, Fly room, References and Protocol Runner tools, check a cross, stocks for a line plan, compare runs, branches from my notes
 - [x] Evidence Shelf and comparing papers with Morgan (step five)
-- [ ] Page summary and Meetings options
+- [x] Page summary and Meetings options
 - [x] Writing step one: Morgan on pages, Summarise this page, Draft from my notes with library citations
 - [x] Writing step two: citation check with keys only from the library
 - [x] Writing step three: outline page from a mind map
 - [x] Writing step four: meeting prep, action items to Tasks
 - [x] Writing step five: weekly summary
-- [ ] Ortholog annotation: Genes widget with human orthologs and diseases, Fly room (personal)
-- [ ] Cross scheme designer: target genotype to a full scheme with selection keys, Fly room (personal)
-- [ ] Viva flashcards: cards from notes and papers, spaced repetition in Study Arcade
-- [ ] Viva simulator: examiner questioning from chapters and data, with a feedback page
+- [ ] Biology step one: cross scheme search, from stocks to a target genotype (Fly room, code only)
+- [ ] Biology step two: Design a scheme tab, save as a line plan, Morgan explains a scheme
+- [ ] Biology step three: gene data (FlyBase symbols, Alliance orthologs and diseases), cached, and Morgan's orthologs tool
+- [ ] Biology step four: Genes widget beside pages, with Add to page
+- [ ] Biology step five: spaced repetition in Study Arcade, Cards due today, Make flashcards with Morgan
+- [ ] Biology step six: viva simulator with a feedback page
 - [ ] Meaning search, only if keyword search proves not enough
 - [ ] Checked on the PC and the tablet
 

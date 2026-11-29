@@ -264,6 +264,47 @@ Give it a target genotype and it works out the full cross scheme.
 - **Checks:** each step's progeny is worked out with the same cross engine as the planner,
   so the scheme and the planner never disagree.
 
+### Phase four plan
+
+Six steps. Genetics and gene data are code and curated data first; Morgan comes last in each
+feature, so everything except the viva works with Morgan off. No new dependencies are
+expected; any that turn out to be needed are asked about first.
+
+1. **Cross scheme search** (Fly room, code only). `src/personal/flyroom/scheme.ts`:
+   `designScheme(target, stocks, options) -> Scheme | { reason }`. A breadth-first search,
+   generation by generation (at most five), over crosses of stocks and earlier progeny. Only
+   stocks that carry a target allele, a balancer or a dominant marker take part, which keeps
+   the search small. Every cross is worked out with the existing `cross()`, so the planner
+   and the scheme agree. A progeny class counts only if it can be picked by sight: its
+   markers (and sex, and virgins where needed) set it apart from its siblings. Alleles that
+   cannot be seen are followed through the balancer on the other copy. Two alleles wanted on
+   the same chromosome copy give a recombination step with a screening note, as the engine
+   does not model recombination. Tests use real schemes from the fly room.
+2. **Design a scheme tab.** Type or build the target genotype, choose the temperature and
+   stocks to prefer or avoid. Shows the generations, each cross, the share wanted, the
+   selection key, timings and stocks not in the collection. **Save as a line plan** makes it
+   a transgenic line plan. Morgan: a `designScheme` tool, and **Explain this scheme** on a
+   scheme.
+3. **Gene data** (Fly room). `src/personal/flyroom/genes.ts`: FlyBase gene symbols and IDs
+   from FlyBase's published file, and orthologs with DIOPT scores and disease annotations
+   from the Alliance of Genome Resources API. The exact endpoints and files are checked
+   first. Fetched through `ctx.web`, cached in `.benchwork` (disposable), refreshed monthly,
+   the cache used when offline. Only symbols and IDs are sent. `findGenes(text)` finds the
+   symbols in a page by the rules above. Morgan: an `orthologs` tool. Both sources are
+   CC BY 4.0 and are credited in the widget.
+4. **Genes widget.** Beside pages: the fly genes on the open page, each with its human
+   orthologs (best first, score, best both ways), their diseases, and links to FlyBase and
+   the Alliance. **Add to page** suggests one ortholog line under the gene's first mention.
+5. **Flashcards with spaced repetition** (Study Arcade). An SM-2 style schedule for any set:
+   after each card, again, hard, good or easy; review history in a file beside the set, so it
+   syncs. A **Cards due today** widget opens a review. Then Morgan's **Make flashcards** on a
+   page, a PDF, the Evidence Shelf and viva feedback: cards to tick, each linked to its
+   source, into a chosen set.
+6. **Viva simulator** (AI module). A **Viva practice** view: chapters and other sources,
+   the examiner's manner, the length. One question at a time, follow-ups on weak answers, the
+   chapters sent once and cached. Ends with a feedback page in the Morgan folder, whose weak
+   points can become flashcards. Typed answers only until voice is decided.
+
 ## How it works
 
 ```
