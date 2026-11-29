@@ -154,6 +154,50 @@ First tools to offer:
 | Tasks           | open tasks, add task (suggestion)                                      |
 | Meetings        | last meeting with a person, actions from a meeting                     |
 
+### Morgan actions in other modules
+
+Tools are invisible: Morgan uses them when answering. Modules can also offer visible options,
+such as a "Summarise with Morgan" button, that appear only while Morgan is switched on.
+
+```ts
+ctx.assistant.action({
+  id: 'references.summarise',
+  label: 'Summarise with Morgan',
+  where: 'reference', // a named place the module already shows, such as a toolbar or menu
+  ask: (item) => ({
+    question: 'Summarise this paper: aims, methods, main findings and limits.',
+    attach: [item.path],
+  }),
+});
+```
+
+How it works:
+
+- Core keeps the list of actions and shows them only while the AI module is enabled. Modules
+  never check whether Morgan is on and never import it, so each module works the same with or
+  without it.
+- The module places the actions with a small core component (`<AssistantActions where=…>`),
+  which renders nothing while Morgan is off.
+- Clicking an action opens the Morgan panel with the question filled in and the page or record
+  attached, then sends it. You can edit the question first if you hold Shift.
+- Switching Morgan off only hides the actions. No file is written or changed, by Morgan or by
+  the module.
+- An action that would change something still ends in a suggestion you accept, never a direct
+  edit.
+- Actions stay hidden until used, like other advanced features: at most one Morgan option per
+  place, with the rest in a "Morgan" submenu.
+
+First actions to offer:
+
+| Module          | Where             | Actions                                                     |
+| --------------- | ----------------- | ----------------------------------------------------------- |
+| References      | Reference details | Summarise this paper; What do my notes say about this?      |
+| Fly Room        | Cross plan, stock | Check this cross plan; Which stocks do I need for this?     |
+| Protocol Runner | Run view          | What went differently last time I ran this?                 |
+| Mind maps       | Canvas menu       | Suggest branches from my notes                              |
+| Pages           | Page menu         | Turn these notes into a summary (suggestion)                |
+| Meetings        | Meeting page      | Prepare for this meeting; Pull out the actions (suggestion) |
+
 ### Model and cost
 
 - Default model: Claude Opus 5.5 (`claude-opus-5-5`), with adaptive thinking. Effort is set by
@@ -192,6 +236,9 @@ Built in phase one. The side panel needed no new slot: the assistant is a widget
 which already knows the open page. The app's content security policy also allows
 `https://api.anthropic.com`.
 
+Phase two adds `ctx.assistant.action` and the `<AssistantActions>` component for Morgan
+actions in other modules, plus a way for the core to open the Morgan panel with a question.
+
 ### Dependencies
 
 - `@anthropic-ai/sdk` 1.8.0, pinned (approved 28 Nov 2026): the official SDK, given the
@@ -206,7 +253,8 @@ which already knows the open page. The app's content security policy also allows
    the conversation loop, core tools, source chips.
 2. **Reading and bench.** PDF summary, methods and claims to the Evidence Shelf, compare
    papers. Fly Room tools: find stock, flips due, check genotype, check line plan. Protocol
-   Runner tools.
+   Runner tools. Morgan actions in other modules, starting with References, Fly Room and
+   Protocol Runner.
 3. **Writing and planning.** Draft from notes with library citations, citation check, outline
    from a mind map, meeting prep, action items to Tasks, weekly summary.
 4. **Meaning search**, if phase one shows keyword search misses too much.
