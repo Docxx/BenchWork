@@ -407,7 +407,9 @@ export class Viva {
       return Promise.resolve();
     });
     // Failed, so the same question still waits for an answer.
-    if (this.state.error !== null && this.pending === null) this.pending = pending;
+    const after = this.snapshot();
+    if (after.phase === 'running' && after.error !== null && this.pending === null)
+      this.pending = pending;
   }
 
   /** Ends the viva now, with feedback on what was asked. */
@@ -466,17 +468,18 @@ export class Viva {
       if (key === null) {
         throw new Error('Add your Anthropic API key in Settings, under Modules, Morgan.');
       }
-      const spent = await this.settings.spent(this.now());
-      if (settings.monthlyLimit > 0 && spent >= settings.monthlyLimit) {
-        throw new Error(
-          `This month's spend has reached $${settings.monthlyLimit.toFixed(2)}. Raise the limit in the Morgan settings to go on.`,
-        );
-      }
       await before(settings);
       const setup = this.state.setup;
       if (setup === null) throw new Error('Choose the chapters first.');
       let reminded = false;
       for (;;) {
+        const current = await this.settings.forRequest(this.now());
+        if (this.book.touchesPrivateFolder(current)) {
+          this.reset();
+          this.set({ error: 'A viva source is now private. Choose sources for a new viva.' });
+          return;
+        }
+        abort.signal.throwIfAborted();
         const message: BetaMessage = await this.send(key)(
           {
             model: settings.model,

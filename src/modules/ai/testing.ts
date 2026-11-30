@@ -60,6 +60,11 @@ export function fakeVault(
         vault.set(path, text);
         return Promise.resolve();
       },
+      createNew: (path: string, text: string) => {
+        if (vault.has(path)) return Promise.reject(new Error('File already exists.'));
+        vault.set(path, text);
+        return Promise.resolve();
+      },
       ensureDir: () => Promise.resolve(),
       // Like the real one: a free file name in `folder`, without the folder.
       freeName: (folder: string, base: string, ext: string) => {
@@ -79,6 +84,12 @@ export function fakeVault(
         ),
     },
     app: {
+      appendToPage: (path: string, markdown: string) => {
+        const current = vault.get(path);
+        if (current === undefined) return Promise.reject(new Error('Page is missing.'));
+        vault.set(path, current + markdown);
+        return Promise.resolve();
+      },
       items: () => Promise.resolve(options.items ?? []),
       linksTo: () => Promise.resolve([]),
       linkTarget: (path: string) => Promise.resolve(path.replace(/\.md$/, '')),

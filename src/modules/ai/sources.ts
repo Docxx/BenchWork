@@ -4,6 +4,7 @@
  * them back into links.
  */
 import type { AssistantSource } from '@core/api';
+import { isPrivate, type AiSettings } from './settings';
 
 export interface Source extends AssistantSource {
   id: string;
@@ -11,9 +12,31 @@ export interface Source extends AssistantSource {
 
 export class SourceBook {
   private readonly list: Source[] = [];
+  private readonly paths = new Set<string>();
+  private readonly unattributed = new Set<AiSettings>();
+
+  /** The model can see a path in a listing even when it has no citation label. */
+  mention(path: string): void {
+    this.paths.add(path);
+  }
+
+  /** Some module prompts and tool replies contain text without individual source paths. */
+  rememberScope(settings: AiSettings): void {
+    this.unattributed.add(settings);
+  }
+
+  touchesPrivateFolder(settings: AiSettings): boolean {
+    return (
+      [...this.paths].some((path) => isPrivate(path, settings)) ||
+      [...this.unattributed].some((previous) =>
+        settings.privateFolders.some((folder) => !isPrivate(folder, previous)),
+      )
+    );
+  }
 
   /** The label for `source`, reusing one given before for the same file and page. */
   add(source: AssistantSource): Source {
+    this.mention(source.path);
     const found = this.list.find(
       (s) => s.path === source.path && s.page === source.page && s.heading === source.heading,
     );

@@ -28,7 +28,7 @@ async function setup(replies: ReturnType<typeof reply>[]) {
   await store.setKey('sk-ant-test');
   const model = scripted(replies);
   const viva = new Viva(vault.ctx, store, model.send, NOW);
-  return { vault, model, viva };
+  return { vault, model, viva, store };
 }
 
 describe('the examiner', () => {
@@ -41,6 +41,24 @@ describe('the examiner', () => {
 });
 
 describe('a viva', () => {
+  it('discards the session before sending a chapter that has since become private', async () => {
+    const { viva, store, model } = await setup([ask('q1', 'First question?', 'main')]);
+    await viva.start(SETUP);
+    await store.save({ ...(await store.load()), privateFolders: ['Thesis'] });
+    await viva.answer('My answer.');
+    expect(model.requests).toHaveLength(1);
+    expect(viva.snapshot()).toMatchObject({ phase: 'setup', setup: null, turns: [], busy: false });
+    expect(viva.snapshot().error).toContain('private');
+  });
+
+  it('counts the first reply before requesting a correctly formatted viva question', async () => {
+    const { viva, store, model } = await setup([reply([{ type: 'text', text: 'Ready?' }])]);
+    await store.addSpend(9.999, NOW());
+    await viva.start(SETUP);
+    expect(model.requests).toHaveLength(1);
+    expect(viva.snapshot().error).toContain('$10.00');
+  });
+
   it('sends the chapters once, cached, then answers as tool results, and ends with feedback', async () => {
     const { vault, model, viva } = await setup([
       ask('t1', 'Why Drs-GFP?', 'main'),

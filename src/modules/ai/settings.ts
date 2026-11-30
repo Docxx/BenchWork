@@ -113,21 +113,31 @@ export function costOf(model: ModelId, usage: Usage): number {
 }
 
 export class SettingsStore {
+  private settingsWrite: Promise<void> | null = null;
+  private spendWrite: Promise<unknown> = Promise.resolve();
   /** The settings as last read or saved, for checks that cannot wait; null before the first read. */
   current: AiSettings | null = null;
 
   constructor(private readonly ctx: ModuleContext) {}
 
   async load(): Promise<AiSettings> {
+    const pending = this.settingsWrite;
+    await pending;
     const settings = parseSettings(await this.ctx.storage.read(SETTINGS_FILE));
+    if (pending !== this.settingsWrite) return this.load();
     this.current = settings;
     return settings;
   }
 
-  async save(settings: AiSettings): Promise<void> {
+  save(settings: AiSettings): Promise<void> {
     const clean = parseSettings(settings);
-    await this.ctx.storage.write(SETTINGS_FILE, clean);
     this.current = clean;
+    // Honour a privacy choice immediately, even if the vault write is still in flight.
+    const previous = this.settingsWrite ?? Promise.resolve();
+    this.settingsWrite = previous
+      .catch(() => undefined)
+      .then(() => this.ctx.storage.write(SETTINGS_FILE, clean));
+    return this.settingsWrite;
   }
 
   async key(): Promise<string | null> {
@@ -147,9 +157,27 @@ export class SettingsStore {
     return raw.dollars;
   }
 
-  async addSpend(dollars: number, now = new Date()): Promise<number> {
-    const total = (await this.spent(now)) + dollars;
-    await this.ctx.storage.write(SPEND_FILE, { month: monthOf(now), dollars: total });
-    return total;
+  /** Read current settings and recorded spend immediately before every model request. */
+  async forRequest(now: Date): Promise<AiSettings> {
+    await this.spendWrite;
+    const spent = await this.spent(now);
+    const settings = await this.load();
+    if (settings.monthlyLimit > 0 && spent >= settings.monthlyLimit) {
+      throw new Error(
+        `This month's spend has reached $${settings.monthlyLimit.toFixed(2)}. Raise the limit in the Morgan settings to keep asking.`,
+      );
+    }
+    return settings;
+  }
+
+  addSpend(dollars: number, now = new Date()): Promise<number> {
+    // Chat and viva share a store and can finish requests at the same time.
+    const write = this.spendWrite.then(async () => {
+      const total = (await this.spent(now)) + dollars;
+      await this.ctx.storage.write(SPEND_FILE, { month: monthOf(now), dollars: total });
+      return total;
+    });
+    this.spendWrite = write.catch(() => undefined);
+    return write;
   }
 }

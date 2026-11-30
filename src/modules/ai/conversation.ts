@@ -181,6 +181,7 @@ export class Conversation {
       throw new Error('Morgan is still answering. Wait or stop it, then try again.');
     }
     if (this.state.turns.length > 0 || this.state.draft !== null) this.reset();
+    if (this.settings.current) this.book.rememberScope(this.settings.current);
     const extras: AskExtras = {
       label: request.label,
       ...(request.brief !== undefined ? { brief: request.brief } : {}),
@@ -231,7 +232,7 @@ export class Conversation {
         },
       ],
     });
-    const before = this.history.length;
+    const before = this.history.slice();
     const abort = new AbortController();
     this.abort = abort;
     try {
@@ -240,14 +241,9 @@ export class Conversation {
       if (key === null) {
         throw new Error('Add your Anthropic API key in Settings, under Modules, Morgan.');
       }
-      const spent = await this.settings.spent(this.now());
-      if (settings.monthlyLimit > 0 && spent >= settings.monthlyLimit) {
-        throw new Error(
-          `This month's spend has reached $${settings.monthlyLimit.toFixed(2)}. Raise the limit in the Morgan settings to keep asking.`,
-        );
-      }
       const opening = [`Today is ${today(this.now())}.`];
       if (page !== null && readable(page, settings)) {
+        this.book.mention(page);
         opening.push(`The page open beside this conversation is "${page}".`);
       }
       const { blocks, lines } = await attachmentBlocks(
@@ -278,7 +274,7 @@ export class Conversation {
     } catch (err) {
       // Leave the history as it was before this question, so the next one
       // starts from a conversation the API will accept.
-      this.history.length = before;
+      this.history = before;
       const message = abort.signal.aborted
         ? 'Stopped.'
         : err instanceof Error
@@ -295,7 +291,7 @@ export class Conversation {
   private pushUser(content: BetaContentBlockParam[]): void {
     const last = this.history.at(-1);
     if (last?.role === 'user' && Array.isArray(last.content)) {
-      last.content = [...last.content, ...content];
+      this.history[this.history.length - 1] = { ...last, content: [...last.content, ...content] };
       return;
     }
     this.history.push({ role: 'user', content });
@@ -319,6 +315,11 @@ export class Conversation {
     }
     let reminded = false;
     for (let step = 0; step < MAX_STEPS; step += 1) {
+      const current = await this.settings.forRequest(this.now());
+      if (this.book.touchesPrivateFolder(current)) {
+        throw new Error('Folder privacy has changed. Start a new conversation to continue.');
+      }
+      signal.throwIfAborted();
       let streamed = '';
       const message = await send(
         {
@@ -391,6 +392,7 @@ export class Conversation {
           try {
             return { type: 'tool_result', tool_use_id: call.id, content: await tool.run(input) };
           } catch (err) {
+            this.book.rememberScope(settings);
             const why = err instanceof Error ? err.message : String(err);
             return {
               type: 'tool_result',
@@ -411,52 +413,48 @@ export class Conversation {
     throw new Error('Morgan took too many steps without answering. Try a narrower question.');
   }
 
-  /** Writes the conversation to its page, giving it one on the first answer. */
+  /** Append only the new turn, leaving earlier answers and the person's edits in place. */
   private async save(settings: AiSettings): Promise<void> {
-    const turns = this.state.turns.filter((t) => t.done && t.error === null);
-    const first = turns[0];
-    if (!first) return;
-    let page = this.state.page;
-    if (page === null) {
-      await this.ctx.vault.ensureDir(CONVERSATIONS_FOLDER);
-      // freeName gives the file name only, not its folder.
-      const name = await this.ctx.vault.freeName(
-        CONVERSATIONS_FOLDER,
-        `${today(this.now())} ${titleFrom(first.label ?? first.question)}`,
-        '.md',
-      );
-      page = `${CONVERSATIONS_FOLDER}/${name}`;
-      this.set({ page });
+    const turn = this.state.turns.at(-1);
+    if (!turn) return;
+    const blocks = ['', `## ${turn.label ?? 'Question'}`, '', turn.brief ?? turn.question];
+    if (turn.attached.length > 0) blocks.push('', `Sent with it: ${turn.attached.join(', ')}.`);
+    blocks.push('', '## Answer', '');
+    const answer = turn.suggestion
+      ? `${turn.answer}\n\n${turn.suggestion.preview}`.trim()
+      : turn.handed
+        ? `${turn.answer}\n\n(The answer was shown as a suggestion where it was asked for.)`.trim()
+        : turn.answer;
+    blocks.push(await this.linked(answer));
+    const cited = citedIds(turn.answer)
+      .map((id) => this.book.get(id))
+      .filter((s): s is Source => s !== undefined);
+    if (cited.length > 0) {
+      blocks.push('', 'Sources:', '');
+      for (const source of cited)
+        blocks.push(`- ${source.id}: ${await this.link(source, source.title)}`);
     }
-    const blocks: string[] = [
+    const section = `${blocks.join('\n')}\n`;
+    if (this.state.page !== null) {
+      await this.ctx.app.appendToPage(this.state.page, section);
+      return;
+    }
+    const title = titleFrom(turn.label ?? turn.question);
+    const day = today(this.now());
+    await this.ctx.vault.ensureDir(CONVERSATIONS_FOLDER);
+    const name = await this.ctx.vault.freeName(CONVERSATIONS_FOLDER, `${day} ${title}`, '.md');
+    const page = `${CONVERSATIONS_FOLDER}/${name}`;
+    const header = [
       '---',
       'tags: [morgan]',
       '---',
       '',
-      `# ${titleFrom(first.label ?? first.question)}`,
+      `# ${title}`,
       '',
-      `A conversation with Morgan (${MODELS[settings.model].label.split(':')[0] ?? settings.model}), ${today(this.now())}.`,
-    ];
-    for (const turn of turns) {
-      blocks.push('', `## ${turn.label ?? 'Question'}`, '', turn.brief ?? turn.question);
-      if (turn.attached.length > 0) blocks.push('', `Sent with it: ${turn.attached.join(', ')}.`);
-      blocks.push('', '## Answer', '');
-      const answer = turn.suggestion
-        ? `${turn.answer}\n\n${turn.suggestion.preview}`.trim()
-        : turn.handed
-          ? `${turn.answer}\n\n(The answer was shown as a suggestion where it was asked for.)`.trim()
-          : turn.answer;
-      blocks.push(await this.linked(answer));
-      const cited = citedIds(turn.answer)
-        .map((id) => this.book.get(id))
-        .filter((s): s is Source => s !== undefined);
-      if (cited.length > 0) {
-        blocks.push('', 'Sources:', '');
-        for (const source of cited)
-          blocks.push(`- ${source.id}: ${await this.link(source, source.title)}`);
-      }
-    }
-    await this.ctx.vault.writeText(page, `${blocks.join('\n')}\n`);
+      `A conversation with Morgan (${MODELS[settings.model].label.split(':')[0] ?? settings.model}), ${day}.`,
+    ].join('\n');
+    await this.ctx.vault.createNew(page, `${header}\n${section}`);
+    this.set({ page });
   }
 
   /** A wiki link to a source, shown as `label`. */

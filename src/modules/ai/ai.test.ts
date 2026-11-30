@@ -57,6 +57,12 @@ describe('assistant settings', () => {
     await store.setKey(null);
     expect(await store.key()).toBeNull();
   });
+
+  it('includes both chat and viva charges when their replies finish together', async () => {
+    const store = new SettingsStore(fakeVault({}).ctx);
+    await Promise.all([store.addSpend(5, NOW()), store.addSpend(5, NOW())]);
+    await expect(store.forRequest(NOW())).rejects.toThrow('$10.00');
+  });
 });
 
 describe('citations', () => {
@@ -221,6 +227,65 @@ describe('a conversation', () => {
     expect(model.requests[2]?.messages).toHaveLength(1);
   });
 
+  it('appends the next turn to the edited page and keeps earlier answers as corrected', async () => {
+    const vault = fakeVault({});
+    const model = scripted([
+      reply([{ type: 'text', text: 'Original answer.' }]),
+      reply([{ type: 'text', text: 'Follow-up answer.' }]),
+    ]);
+    const chat = new Conversation(vault.ctx, await withKey(vault), model.send, NOW);
+    await chat.ask('First question?', null);
+    const page = chat.snapshot().page ?? '';
+    const corrected =
+      (await vault.ctx.vault.readText(page)).replace('Original answer.', 'My corrected answer.') +
+      '\nSee my notes below.\n';
+    vault.files.set(page, corrected);
+    await chat.ask('Second question?', null);
+    expect(vault.files.get(page)).toBe(
+      corrected + '\n## Question\n\nSecond question?\n\n## Answer\n\nFollow-up answer.\n',
+    );
+  });
+
+  it('checks all previous tool results against the current private folders before sending', async () => {
+    const vault = fakeVault({ 'Notes/Plan.md': 'Project timetable' });
+    const store = await withKey(vault);
+    const model = scripted([
+      reply([{ type: 'tool_use', name: 'search', id: 'search', input: { query: 'timetable' } }]),
+      reply([{ type: 'text', text: 'I found the plan.' }]),
+      reply([{ type: 'text', text: 'Yes.' }]),
+      reply([{ type: 'text', text: 'A fresh answer.' }]),
+    ]);
+    const chat = new Conversation(vault.ctx, store, model.send, NOW);
+    await chat.ask('Where is the timetable?', null);
+    await store.save({ ...(await store.load()), privateFolders: ['Other'] });
+    await chat.ask('Did you find it?', null);
+    expect(model.requests).toHaveLength(3);
+    await store.save({ ...(await store.load()), privateFolders: ['notes'] });
+    await chat.ask('Anything else?', null);
+    expect(model.requests).toHaveLength(3);
+    expect(chat.snapshot().turns.at(-1)?.error).toContain('Start a new conversation');
+    chat.reset();
+    await chat.ask('A fresh question?', null);
+    expect(model.requests).toHaveLength(4);
+    expect(model.requests.at(-1)?.messages).toHaveLength(1);
+  });
+
+  it('holds back a tool result if its source becomes private during the question', async () => {
+    const vault = fakeVault({});
+    const store = await withKey(vault);
+    const model = scripted([
+      reply([{ type: 'tool_use', name: 'list_items', id: 'list', input: {} }]),
+    ]);
+    vi.spyOn(vault.ctx.app, 'items').mockImplementation(async () => {
+      await store.save({ ...(await store.load()), privateFolders: ['Notes'] });
+      return [{ path: 'Notes/Plan.md', title: 'Plan', type: 'page', changed: null }];
+    });
+    const chat = new Conversation(vault.ctx, store, model.send, NOW);
+    await chat.ask('What pages are there?', null);
+    expect(model.requests).toHaveLength(1);
+    expect(chat.snapshot().turns.at(-1)?.error).toContain('privacy');
+  });
+
   it('asks for a key before anything is sent', async () => {
     const vault = fakeVault({});
     const model = scripted([]);
@@ -239,6 +304,20 @@ describe('a conversation', () => {
     await chat.ask('Hello?', null);
     expect(chat.snapshot().turns[0]?.error).toContain('$10.00');
     expect(model.requests).toHaveLength(0);
+  });
+
+  it('stops between tool calls when the first reply reaches the spending limit', async () => {
+    const vault = fakeVault({});
+    const store = await withKey(vault);
+    await store.addSpend(9.999, NOW());
+    const model = scripted([
+      reply([{ type: 'tool_use', id: 'list', name: 'list_items', input: {} }]),
+    ]);
+    const chat = new Conversation(vault.ctx, store, model.send, NOW);
+    await chat.ask('What changed?', null);
+    expect(model.requests).toHaveLength(1);
+    expect(chat.snapshot().turns.at(-1)?.error).toContain('$10.00');
+    expect(await store.spent(NOW())).toBeGreaterThan(10);
   });
 
   it('gives up after too many steps, and the next question starts clean', async () => {
@@ -419,6 +498,25 @@ describe('actions from other modules', () => {
       title: 'Plan',
       source: { type: 'text', data: '# Plan\n\nCrosses.\n' },
     });
+  });
+
+  it('rechecks privacy for an action with unattributed guidance waiting in the draft box', async () => {
+    const vault = fakeVault({});
+    const store = await withKey(vault);
+    const settings = await store.load();
+    const model = scripted([]);
+    const chat = new Conversation(vault.ctx, store, model.send, NOW);
+    chat.start({
+      question: 'Summarise the meeting.',
+      guidance: 'The meeting record contains a draft agenda.',
+      label: 'Meeting summary',
+      edit: true,
+    });
+    const saving = store.save({ ...settings, privateFolders: ['Meetings'] });
+    await chat.ask('Summarise the meeting.', null, chat.snapshot().draft ?? {});
+    await saving;
+    expect(model.requests).toHaveLength(0);
+    expect(chat.snapshot().turns.at(-1)?.error).toContain('privacy');
   });
 
   it('waits in the box when the person holds Shift, and will not start while busy', async () => {

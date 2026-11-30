@@ -144,6 +144,8 @@ export function buildTools(
       if (!readable(path, settings))
         return `${path} cannot be read: it is private or not a vault file.`;
       const items = (await ctx.app.linksTo(path)).filter((item) => searchable(item.path, settings));
+      book.mention(path);
+      for (const item of items) book.mention(item.path);
       if (items.length === 0) return `Nothing links to ${path}.`;
       return items.map((item) => `${item.title} (${item.type || 'page'}): ${item.path}`).join('\n');
     },
@@ -184,6 +186,7 @@ export function buildTools(
         .sort((a, b) => (b.changed ?? 0) - (a.changed ?? 0))
         .slice(0, limit);
       if (items.length === 0) return 'No pages or records match.';
+      for (const item of items) book.mention(item.path);
       return items
         .map((item) => {
           const day =
@@ -220,6 +223,7 @@ function moduleTool(
         return 'Part of what this tool found is in a private folder, so none of it was sent. Ask about something else, or more narrowly.';
       }
       const sources = result.sources ?? [];
+      if (sources.length === 0) book.rememberScope(settings);
       const labels = sources.map((s) => {
         const source = book.add(s);
         return `[${source.id}] ${source.title} (${source.path})`;
