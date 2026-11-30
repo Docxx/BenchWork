@@ -27,6 +27,16 @@ for (const [name, preset] of [
   ['Memphis pop', 'memphis'],
   ['Disco violet', 'disco'],
   ['Indian Ocean', 'indian-ocean'],
+  ['Desert planet', 'desert-planet'],
+  ['Time vortex', 'time-vortex'],
+  ['Ring gate', 'ring-gate'],
+  ['Event horizon', 'event-horizon'],
+  ['Frontier freighter', 'frontier'],
+  ['Elven valley', 'elven-valley'],
+  ['Dragon keep', 'dragon-keep'],
+  ['Silver wolf', 'silver-wolf'],
+  ['Northern lights', 'northern-lights'],
+  ['Turtle world', 'turtle-world'],
 ] as const) {
   test(`${name} has readable desktop and tablet views`, async ({ page }, testInfo) => {
     await appearanceSettings(page);

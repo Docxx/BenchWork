@@ -106,4 +106,56 @@ export const THEME_EXPERIENCES: Partial<Record<ThemePreset, ThemeExperience>> = 
     description: 'Bioluminescent blue and a gentle sonar call.',
     sound: 'sonar',
   },
+  'desert-planet': {
+    caption: 'The deep desert',
+    description: 'Dunes under two moons, spice-orange light and something stirring in the sand.',
+    sound: 'park',
+  },
+  'time-vortex': {
+    caption: 'Bigger on the inside',
+    description: 'A swirling blue vortex, a small blue box and a wheezing orbital chime.',
+    sound: 'orbit',
+  },
+  'ring-gate': {
+    caption: 'Dialling out',
+    description: 'A stone ring of glowing chevrons and a shimmering blue horizon.',
+    sound: 'console',
+  },
+  'event-horizon': {
+    caption: 'Where time slows',
+    description: 'A black hole ringed in gold light, with a slow, steady ping.',
+    sound: 'sonar',
+  },
+  frontier: {
+    caption: 'Out in the black',
+    description: 'A battered freighter, rust and brass, and big skies over the frontier.',
+    sound: 'park',
+  },
+  'elven-valley': {
+    caption: 'The last homely house',
+    description: 'Silver arches, falling water and gold leaves in a hidden valley.',
+    sound: 'bells',
+  },
+  'dragon-keep': {
+    caption: 'Fire and stone',
+    description: 'A dark keep, ember light and wings over the battlements.',
+    sound: 'park',
+  },
+  'silver-wolf': {
+    caption: 'The path through the pines',
+    description: 'Moonlit pines, a silver wolf medallion and a hunter’s quiet bell.',
+    sound: 'bells',
+  },
+  'northern-lights': {
+    caption: 'Dust and aurora',
+    description:
+      'Green and violet aurora over the north, with a brass compass that knows the truth.',
+    sound: 'bells',
+  },
+  'turtle-world': {
+    caption: 'On the back of a turtle',
+    description:
+      'A flat world carried through the stars, with tiny towers and a waterfall off the edge.',
+    sound: 'orbit',
+  },
 };

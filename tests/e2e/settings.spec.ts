@@ -76,7 +76,7 @@ test('more themes, the page colour and pattern, and widths can be chosen', async
     .getByRole('radio', { name: 'Light' })
     .check();
   await page
-    .getByRole('group', { name: 'Theme', exact: true })
+    .getByRole('group', { name: 'Everyday', exact: true })
     .getByText('Ocean', { exact: true })
     .click();
   await expect.poll(() => token('--bg')).toBe('#f5f8fa');

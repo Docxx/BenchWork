@@ -1,8 +1,30 @@
 # Theme atmosphere
 
-Open **Settings > Appearance** to choose a theme, then adjust its colours, fonts,
-page paper, spacing and widths. The gallery contains seventeen everyday themes and
-nineteen fun themes. The current-theme panel previews the selected look.
+Open **Settings > Appearance**. It is in five parts, top to bottom:
+
+- **Theme**: the theme cards, in four groups. Everyday (18 themes that follow light or
+  dark), Sci-fi (12), Fantasy and adventure (10) and Retro (7). Themes outside Everyday
+  bring their own scenes and timer sounds, and are always light or always dark.
+- **Colours**: light or dark, accent, sidebar, page colour and page pattern.
+- **Text**: heading and page fonts, and text size.
+- **Layout**: spacing, page width, the toolbar, the side panel and the tools menu.
+- **Atmosphere and sound**: theme details, motion, the opening animation and timer
+  alerts.
+
+The current-theme panel at the top previews the selected look.
+
+## Sci-fi and fantasy themes added in 0.30.0
+
+Ten original looks in the spirit of favourite science fiction and fantasy, with their own
+names and artwork (no names, logos or art from any of them):
+
+- Sci-fi: **Desert planet** (dunes under two moons), **Time vortex** (a blue vortex and a
+  small blue box), **Ring gate** (a ring of chevrons), **Event horizon** (a black hole
+  ringed in gold) and **Frontier freighter** (a battered ship over a mesa).
+- Fantasy: **Elven valley** (silver arches and falling water), **Dragon keep** (ember
+  light and wings over a keep), **Silver wolf** (moonlit pines and a wolf medallion),
+  **Northern lights** (aurora and a brass compass) and **Turtle world** (a flat world on a
+  turtle, with a waterfall off the edge).
 
 The fun themes add vector scenes and small details around Home and the workspace.
 Starship bridge has segmented consoles, Dino park has jungle gates and amber

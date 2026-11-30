@@ -43,7 +43,17 @@ export type ThemePreset =
   | 'memphis'
   | 'disco'
   | 'indian-ocean'
-  | 'jacaranda';
+  | 'jacaranda'
+  | 'desert-planet'
+  | 'time-vortex'
+  | 'ring-gate'
+  | 'event-horizon'
+  | 'frontier'
+  | 'elven-valley'
+  | 'dragon-keep'
+  | 'silver-wolf'
+  | 'northern-lights'
+  | 'turtle-world';
 export type Scheme = 'light' | 'dark';
 export type SidebarStyle = 'dark' | 'light';
 export type FontChoice = 'serif' | 'sans' | 'mono';
@@ -1579,6 +1589,409 @@ const INDIAN_OCEAN: PresetSpec = {
   bodyFont: 'sans',
 };
 
+// Ten more fun themes, each an original look in the spirit of a favourite
+// kind of science fiction or fantasy; no names, logos or art from any of them.
+
+const DESERT_PLANET_PALETTE: Palette = {
+  bg: '#1a120b',
+  surface: '#26190f',
+  border: '#4a3220',
+  text: '#f3e3cc',
+  muted: '#c3a786',
+  accent: '#e0873a',
+  warnBg: '#3b2410',
+  warnText: '#ffcf99',
+};
+
+const DESERT_PLANET: PresetSpec = {
+  name: 'Desert planet',
+  light: DESERT_PLANET_PALETTE,
+  dark: DESERT_PLANET_PALETTE,
+  fixedScheme: 'dark',
+  fun: true,
+  sidebar: 'dark',
+  darkSidebar: {
+    bg: '#120c07',
+    hover: 'rgba(224, 135, 58, 0.12)',
+    active: 'rgba(224, 135, 58, 0.26)',
+    text: '#f0dcc0',
+    muted: '#b4977a',
+    border: '#2e2014',
+  },
+  sections: {
+    red: '#d65a3a',
+    orange: '#e0873a',
+    yellow: '#e8c16a',
+    green: '#9a9a55',
+    teal: '#4fa3a8',
+    blue: '#4f8fd6',
+    purple: '#9c7bb0',
+    grey: '#9a8a78',
+  },
+  headingFont: 'serif',
+  bodyFont: 'sans',
+};
+
+const TIME_VORTEX_PALETTE: Palette = {
+  bg: '#070d24',
+  surface: '#101a3b',
+  border: '#26346a',
+  text: '#e6ecff',
+  muted: '#9eaad6',
+  accent: '#5b8cff',
+  warnBg: '#2b2142',
+  warnText: '#ffd08a',
+};
+
+const TIME_VORTEX: PresetSpec = {
+  name: 'Time vortex',
+  light: TIME_VORTEX_PALETTE,
+  dark: TIME_VORTEX_PALETTE,
+  fixedScheme: 'dark',
+  fun: true,
+  sidebar: 'dark',
+  darkSidebar: {
+    bg: '#050a1c',
+    hover: 'rgba(91, 140, 255, 0.13)',
+    active: 'rgba(91, 140, 255, 0.28)',
+    text: '#dfe6ff',
+    muted: '#8692c4',
+    border: '#18234a',
+  },
+  sections: {
+    red: '#ff6b6b',
+    orange: '#ffa64d',
+    yellow: '#ffd966',
+    green: '#5fd38d',
+    teal: '#4fd1d9',
+    blue: '#5b8cff',
+    purple: '#b38cff',
+    grey: '#8e97bd',
+  },
+  headingFont: 'sans',
+  bodyFont: 'sans',
+};
+
+const RING_GATE_PALETTE: Palette = {
+  bg: '#11141a',
+  surface: '#1b2029',
+  border: '#343c4a',
+  text: '#e8ecf2',
+  muted: '#a2acbb',
+  accent: '#5fb6ff',
+  warnBg: '#3a2614',
+  warnText: '#ffc48a',
+};
+
+const RING_GATE: PresetSpec = {
+  name: 'Ring gate',
+  light: RING_GATE_PALETTE,
+  dark: RING_GATE_PALETTE,
+  fixedScheme: 'dark',
+  fun: true,
+  sidebar: 'dark',
+  darkSidebar: {
+    bg: '#0b0e13',
+    hover: 'rgba(95, 182, 255, 0.12)',
+    active: 'rgba(240, 138, 60, 0.26)',
+    text: '#e3e8ef',
+    muted: '#8f99a8',
+    border: '#232a35',
+  },
+  sections: {
+    red: '#e0614f',
+    orange: '#f08a3c',
+    yellow: '#e8c25a',
+    green: '#7fb069',
+    teal: '#4cc2c4',
+    blue: '#5fb6ff',
+    purple: '#9d8cd9',
+    grey: '#939cab',
+  },
+  headingFont: 'sans',
+  bodyFont: 'sans',
+};
+
+const EVENT_HORIZON_PALETTE: Palette = {
+  bg: '#050506',
+  surface: '#121216',
+  border: '#2a2a30',
+  text: '#f1ece4',
+  muted: '#a9a39a',
+  accent: '#f2b15c',
+  warnBg: '#33240f',
+  warnText: '#ffd59a',
+};
+
+const EVENT_HORIZON: PresetSpec = {
+  name: 'Event horizon',
+  light: EVENT_HORIZON_PALETTE,
+  dark: EVENT_HORIZON_PALETTE,
+  fixedScheme: 'dark',
+  fun: true,
+  sidebar: 'dark',
+  darkSidebar: {
+    bg: '#020203',
+    hover: 'rgba(242, 177, 92, 0.12)',
+    active: 'rgba(242, 177, 92, 0.24)',
+    text: '#ede6da',
+    muted: '#968f85',
+    border: '#1c1c21',
+  },
+  sections: {
+    red: '#e0664f',
+    orange: '#f2b15c',
+    yellow: '#f5d27a',
+    green: '#8fbf7a',
+    teal: '#5fb8b0',
+    blue: '#7a9fd6',
+    purple: '#a88fc9',
+    grey: '#9a958d',
+  },
+  headingFont: 'sans',
+  bodyFont: 'serif',
+};
+
+const FRONTIER_PALETTE: Palette = {
+  bg: '#17110d',
+  surface: '#231a14',
+  border: '#44352a',
+  text: '#f1e6d8',
+  muted: '#bba892',
+  accent: '#c8743a',
+  warnBg: '#3a2412',
+  warnText: '#ffcb94',
+};
+
+const FRONTIER: PresetSpec = {
+  name: 'Frontier freighter',
+  light: FRONTIER_PALETTE,
+  dark: FRONTIER_PALETTE,
+  fixedScheme: 'dark',
+  fun: true,
+  sidebar: 'dark',
+  darkSidebar: {
+    bg: '#100b08',
+    hover: 'rgba(200, 116, 58, 0.13)',
+    active: 'rgba(79, 163, 160, 0.26)',
+    text: '#eedfcc',
+    muted: '#a8947e',
+    border: '#2c2119',
+  },
+  sections: {
+    red: '#c4523a',
+    orange: '#c8743a',
+    yellow: '#d9b05a',
+    green: '#879a5a',
+    teal: '#4fa3a0',
+    blue: '#5f86a8',
+    purple: '#957aa0',
+    grey: '#9b8d7d',
+  },
+  headingFont: 'serif',
+  bodyFont: 'sans',
+};
+
+const ELVEN_VALLEY_PALETTE: Palette = {
+  bg: '#0f1712',
+  surface: '#18231c',
+  border: '#2f4236',
+  text: '#eef0e6',
+  muted: '#aeb9a8',
+  accent: '#c9b26a',
+  warnBg: '#33291a',
+  warnText: '#f3d79a',
+};
+
+const ELVEN_VALLEY: PresetSpec = {
+  name: 'Elven valley',
+  light: ELVEN_VALLEY_PALETTE,
+  dark: ELVEN_VALLEY_PALETTE,
+  fixedScheme: 'dark',
+  fun: true,
+  sidebar: 'dark',
+  darkSidebar: {
+    bg: '#0a110d',
+    hover: 'rgba(201, 178, 106, 0.12)',
+    active: 'rgba(201, 178, 106, 0.24)',
+    text: '#e8ecdf',
+    muted: '#98a593',
+    border: '#1e2c23',
+  },
+  sections: {
+    red: '#c46a5a',
+    orange: '#d39a5a',
+    yellow: '#c9b26a',
+    green: '#7fae7a',
+    teal: '#5fa8a0',
+    blue: '#7d9fc6',
+    purple: '#a593c0',
+    grey: '#9aa39a',
+  },
+  headingFont: 'serif',
+  bodyFont: 'serif',
+};
+
+const DRAGON_KEEP_PALETTE: Palette = {
+  bg: '#140b0b',
+  surface: '#211212',
+  border: '#432424',
+  text: '#f3e6dd',
+  muted: '#c2a397',
+  accent: '#e0532f',
+  warnBg: '#3a1d10',
+  warnText: '#ffc08f',
+};
+
+const DRAGON_KEEP: PresetSpec = {
+  name: 'Dragon keep',
+  light: DRAGON_KEEP_PALETTE,
+  dark: DRAGON_KEEP_PALETTE,
+  fixedScheme: 'dark',
+  fun: true,
+  sidebar: 'dark',
+  darkSidebar: {
+    bg: '#0d0707',
+    hover: 'rgba(224, 83, 47, 0.13)',
+    active: 'rgba(224, 83, 47, 0.27)',
+    text: '#efdcd2',
+    muted: '#ad8b7f',
+    border: '#2b1717',
+  },
+  sections: {
+    red: '#e0532f',
+    orange: '#ea8a3a',
+    yellow: '#e6bd57',
+    green: '#7f9a5f',
+    teal: '#5a9e98',
+    blue: '#6f86b8',
+    purple: '#a074b0',
+    grey: '#9f8f8a',
+  },
+  headingFont: 'serif',
+  bodyFont: 'sans',
+};
+
+const SILVER_WOLF_PALETTE: Palette = {
+  bg: '#0e1214',
+  surface: '#171d20',
+  border: '#2e383d',
+  text: '#e7ebec',
+  muted: '#a3adb1',
+  accent: '#9fb8c4',
+  warnBg: '#3a2018',
+  warnText: '#ffb9a1',
+};
+
+const SILVER_WOLF: PresetSpec = {
+  name: 'Silver wolf',
+  light: SILVER_WOLF_PALETTE,
+  dark: SILVER_WOLF_PALETTE,
+  fixedScheme: 'dark',
+  fun: true,
+  sidebar: 'dark',
+  darkSidebar: {
+    bg: '#090c0e',
+    hover: 'rgba(159, 184, 196, 0.12)',
+    active: 'rgba(176, 58, 58, 0.28)',
+    text: '#e3e8ea',
+    muted: '#8e999e',
+    border: '#1d2427',
+  },
+  sections: {
+    red: '#b03a3a',
+    orange: '#c47a45',
+    yellow: '#c9b06a',
+    green: '#6f8f6a',
+    teal: '#5b9a9a',
+    blue: '#6f8fb0',
+    purple: '#8f7fa8',
+    grey: '#9fb8c4',
+  },
+  headingFont: 'serif',
+  bodyFont: 'sans',
+};
+
+const NORTHERN_LIGHTS_PALETTE: Palette = {
+  bg: '#0a1320',
+  surface: '#122033',
+  border: '#27405a',
+  text: '#e8f2f4',
+  muted: '#9fb8c2',
+  accent: '#59d6a4',
+  warnBg: '#33280f',
+  warnText: '#f5d48a',
+};
+
+const NORTHERN_LIGHTS: PresetSpec = {
+  name: 'Northern lights',
+  light: NORTHERN_LIGHTS_PALETTE,
+  dark: NORTHERN_LIGHTS_PALETTE,
+  fixedScheme: 'dark',
+  fun: true,
+  sidebar: 'dark',
+  darkSidebar: {
+    bg: '#07101a',
+    hover: 'rgba(89, 214, 164, 0.12)',
+    active: 'rgba(181, 140, 240, 0.26)',
+    text: '#e2eef1',
+    muted: '#8aa5b0',
+    border: '#18293b',
+  },
+  sections: {
+    red: '#e06a7a',
+    orange: '#e9a055',
+    yellow: '#d4a64a',
+    green: '#59d6a4',
+    teal: '#4fc6d6',
+    blue: '#6a9cf0',
+    purple: '#b58cf0',
+    grey: '#94a9b3',
+  },
+  headingFont: 'serif',
+  bodyFont: 'sans',
+};
+
+const TURTLE_WORLD_PALETTE: Palette = {
+  bg: '#10161f',
+  surface: '#1a2230',
+  border: '#33415a',
+  text: '#f2ecdf',
+  muted: '#b8b0a0',
+  accent: '#e8a33d',
+  warnBg: '#3a2a12',
+  warnText: '#ffd18f',
+};
+
+const TURTLE_WORLD: PresetSpec = {
+  name: 'Turtle world',
+  light: TURTLE_WORLD_PALETTE,
+  dark: TURTLE_WORLD_PALETTE,
+  fixedScheme: 'dark',
+  fun: true,
+  sidebar: 'dark',
+  darkSidebar: {
+    bg: '#0b1017',
+    hover: 'rgba(232, 163, 61, 0.12)',
+    active: 'rgba(232, 163, 61, 0.26)',
+    text: '#ede6d6',
+    muted: '#a39c8c',
+    border: '#1d2635',
+  },
+  sections: {
+    red: '#d9604a',
+    orange: '#e8a33d',
+    yellow: '#efd06a',
+    green: '#6faa6a',
+    teal: '#4fb0a8',
+    blue: '#6a92d0',
+    purple: '#a585c4',
+    grey: '#a09a8c',
+  },
+  headingFont: 'serif',
+  bodyFont: 'serif',
+};
+
 export const PRESETS: Record<ThemePreset, PresetSpec> = {
   forest: FOREST,
   classic: CLASSIC,
@@ -1616,6 +2029,16 @@ export const PRESETS: Record<ThemePreset, PresetSpec> = {
   memphis: MEMPHIS,
   disco: DISCO,
   'indian-ocean': INDIAN_OCEAN,
+  'desert-planet': DESERT_PLANET,
+  'time-vortex': TIME_VORTEX,
+  'ring-gate': RING_GATE,
+  'event-horizon': EVENT_HORIZON,
+  frontier: FRONTIER,
+  'elven-valley': ELVEN_VALLEY,
+  'dragon-keep': DRAGON_KEEP,
+  'silver-wolf': SILVER_WOLF,
+  'northern-lights': NORTHERN_LIGHTS,
+  'turtle-world': TURTLE_WORLD,
   jacaranda: {
     name: 'Jacaranda & Indigo',
     light: {
@@ -1656,6 +2079,78 @@ export const PRESETS: Record<ThemePreset, PresetSpec> = {
     bodyFont: 'sans',
   },
 };
+
+/** How the theme cards are grouped in Settings, in this order. */
+export type ThemeGroup = 'everyday' | 'scifi' | 'fantasy' | 'retro';
+export const THEME_GROUPS: readonly {
+  id: ThemeGroup;
+  name: string;
+  themes: readonly ThemePreset[];
+}[] = [
+  {
+    id: 'everyday',
+    name: 'Everyday',
+    themes: [
+      'forest',
+      'classic',
+      'linen',
+      'sepia',
+      'sand',
+      'clay',
+      'cocoa',
+      'rose',
+      'heather',
+      'lavender',
+      'jacaranda',
+      'sage',
+      'olive',
+      'ocean',
+      'lagoon',
+      'arctic',
+      'slate',
+      'graphite',
+    ],
+  },
+  {
+    id: 'scifi',
+    name: 'Sci-fi',
+    themes: [
+      'bridge',
+      'space',
+      'galaxy',
+      'xeno',
+      'mars',
+      'neon',
+      'terminal',
+      'desert-planet',
+      'time-vortex',
+      'ring-gate',
+      'event-horizon',
+      'frontier',
+    ],
+  },
+  {
+    id: 'fantasy',
+    name: 'Fantasy and adventure',
+    themes: [
+      'wizard',
+      'moonlit',
+      'sparkle',
+      'dino',
+      'deep',
+      'elven-valley',
+      'dragon-keep',
+      'silver-wolf',
+      'northern-lights',
+      'turtle-world',
+    ],
+  },
+  {
+    id: 'retro',
+    name: 'Retro',
+    themes: ['synthwave', 'arcade', 'miami', 'mixtape', 'memphis', 'disco', 'indian-ocean'],
+  },
+];
 
 /** The scheme a preset is shown in: its own fixed one, or the one asked for. */
 export function presetScheme(preset: ThemePreset, wanted: Scheme): Scheme {

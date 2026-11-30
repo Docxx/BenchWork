@@ -927,3 +927,148 @@
 :root[data-preset='jacaranda'] .home-header {
   position: relative;
 }
+
+/* ---- Ten more fun themes: a glow of their own on Home, and cards to match. ---- */
+
+/* Desert planet: spice-orange haze low over the sand. */
+:root:not([data-decoration='off'])[data-preset='desert-planet'] .shell-main:has(.home) {
+  background-image: radial-gradient(
+    520px 240px at 50% 105%,
+    rgba(224, 135, 58, 0.28),
+    transparent 70%
+  );
+  background-attachment: local;
+}
+:root:not([data-decoration='off'])[data-preset='desert-planet'] .home-header h1 {
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Time vortex: a blue swirl behind Home. */
+:root:not([data-decoration='off'])[data-preset='time-vortex'] .shell-main:has(.home) {
+  background-image:
+    radial-gradient(circle at 70% 30%, rgba(91, 140, 255, 0.22), transparent 45%),
+    repeating-radial-gradient(
+      circle at 70% 30%,
+      transparent 0 26px,
+      rgba(179, 140, 255, 0.05) 27px 29px
+    );
+  background-attachment: local;
+}
+:root:not([data-decoration='off'])[data-preset='time-vortex'] .home-card {
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+/* Ring gate: chevron-orange edges and a blue shimmer. */
+:root:not([data-decoration='off'])[data-preset='ring-gate'] .shell-main:has(.home) {
+  background-image: radial-gradient(
+    380px 380px at 85% 15%,
+    rgba(95, 182, 255, 0.16),
+    transparent 70%
+  );
+  background-attachment: local;
+}
+:root:not([data-decoration='off'])[data-preset='ring-gate'] .home-card {
+  border-top: 3px solid var(--section-orange);
+}
+
+/* Event horizon: deep black with a gold ring of light. */
+:root:not([data-decoration='off'])[data-preset='event-horizon'] .shell-main:has(.home) {
+  background-image: radial-gradient(
+    ellipse 600px 90px at 50% 0%,
+    rgba(242, 177, 92, 0.2),
+    transparent 70%
+  );
+  background-attachment: local;
+}
+:root:not([data-decoration='off'])[data-preset='event-horizon'] .home-card {
+  box-shadow: 0 0 18px rgba(242, 177, 92, 0.08);
+}
+
+/* Frontier freighter: rust and brass, a worn edge on every card. */
+:root:not([data-decoration='off'])[data-preset='frontier'] .shell-main:has(.home) {
+  background-image: linear-gradient(180deg, rgba(200, 116, 58, 0.1), transparent 45%);
+  background-attachment: local;
+}
+:root:not([data-decoration='off'])[data-preset='frontier'] .home-card {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+/* Elven valley: soft silver light and a gold leaf line. */
+:root:not([data-decoration='off'])[data-preset='elven-valley'] .shell-main:has(.home) {
+  background-image: radial-gradient(
+    600px 300px at 50% -10%,
+    rgba(232, 236, 223, 0.1),
+    transparent 70%
+  );
+  background-attachment: local;
+}
+:root:not([data-decoration='off'])[data-preset='elven-valley'] .home-header h1 {
+  font-style: italic;
+  letter-spacing: 0.02em;
+}
+
+/* Dragon keep: embers rising from below. */
+:root:not([data-decoration='off'])[data-preset='dragon-keep'] .shell-main:has(.home) {
+  background-image: radial-gradient(
+    560px 220px at 50% 110%,
+    rgba(224, 83, 47, 0.3),
+    transparent 70%
+  );
+  background-attachment: local;
+}
+:root:not([data-decoration='off'])[data-preset='dragon-keep'] .home-card {
+  box-shadow: 0 0 16px rgba(224, 83, 47, 0.1);
+}
+
+/* Silver wolf: cold moonlight and a red thread. */
+:root:not([data-decoration='off'])[data-preset='silver-wolf'] .shell-main:has(.home) {
+  background-image: radial-gradient(
+    420px 260px at 90% 0%,
+    rgba(159, 184, 196, 0.14),
+    transparent 70%
+  );
+  background-attachment: local;
+}
+:root:not([data-decoration='off'])[data-preset='silver-wolf'] .home-card {
+  border-left: 3px solid var(--section-red);
+}
+
+/* Northern lights: green and violet ribbons across the sky. */
+:root:not([data-decoration='off'])[data-preset='northern-lights'] .shell-main:has(.home) {
+  background-image:
+    linear-gradient(170deg, transparent 5%, rgba(89, 214, 164, 0.14) 18%, transparent 32%),
+    linear-gradient(175deg, transparent 15%, rgba(181, 140, 240, 0.12) 28%, transparent 42%);
+  background-attachment: local;
+}
+:root:not([data-decoration='off'])[data-preset='northern-lights'] .home-card {
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+/* Turtle world: a warm golden glow among the stars. */
+:root:not([data-decoration='off'])[data-preset='turtle-world'] .shell-main:has(.home) {
+  background-image:
+    radial-gradient(circle at 20% 20%, rgba(239, 208, 106, 0.12), transparent 30%),
+    radial-gradient(circle at 80% 60%, rgba(106, 146, 208, 0.12), transparent 35%);
+  background-attachment: local;
+}
+:root:not([data-decoration='off'])[data-preset='turtle-world'] .home-card {
+  border-radius: 14px;
+}
+
+/* Appearance settings: one part at a time, each with its heading. */
+.appearance-part {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+}
+.appearance-part > h3 {
+  margin: 0;
+  font-family: var(--font-heading);
+}
+.appearance-part > .hint {
+  margin: -0.4rem 0 0;
+}

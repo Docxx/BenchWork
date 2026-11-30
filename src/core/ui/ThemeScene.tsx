@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import type { ThemePreset } from '../settings/appearance';
 
 /** Small original vector scenes. Decoration stays outside the writing surface. */
@@ -19,6 +20,8 @@ export function ThemeScene({ preset }: { preset: ThemePreset }) {
 function SceneArt({ preset }: { preset: ThemePreset }) {
   if (['arcade', 'miami', 'mixtape', 'memphis', 'disco', 'indian-ocean'].includes(preset))
     return <RetroArt preset={preset} />;
+  const fandom = FANDOM_SCENES[preset];
+  if (fandom) return fandom();
   if (preset === 'bridge') return <Bridge />;
   if (preset === 'dino') return <Park />;
   if (preset === 'wizard') return <Castle />;
@@ -340,3 +343,294 @@ function Stars({ preset }: { preset: ThemePreset }) {
     </>
   );
 }
+
+const INK = 'var(--scene-ink, currentColor)';
+const ALT = 'var(--scene-alt, currentColor)';
+
+/** Dunes under two moons, and a long shape rising from the sand. */
+function Desert() {
+  return (
+    <>
+      <circle cx="470" cy="38" r="22" fill={INK} opacity=".55" />
+      <circle cx="520" cy="58" r="11" fill={ALT} opacity=".5" />
+      <path
+        d="M0 128Q90 96 180 122T360 116T600 104V160H0Z"
+        fill={INK}
+        fillOpacity=".14"
+        stroke={INK}
+        strokeWidth="2"
+      />
+      <path d="M0 146Q120 126 250 142T520 136T600 140" stroke={INK} strokeWidth="2" opacity=".6" />
+      <path
+        className="scene-float"
+        d="M250 126Q262 64 300 58Q338 64 344 126M276 104Q300 92 322 104"
+        stroke={ALT}
+        strokeWidth="4"
+      />
+      <g className="scene-lights" fill={INK}>
+        <circle cx="90" cy="30" r="2" />
+        <circle cx="160" cy="52" r="2" />
+        <circle cx="380" cy="24" r="2" />
+      </g>
+    </>
+  );
+}
+
+/** A swirling tunnel of light and a small blue box. */
+function Vortex() {
+  return (
+    <>
+      <g stroke={INK} strokeWidth="2" opacity=".55">
+        <ellipse cx="420" cy="80" rx="150" ry="64" />
+        <ellipse cx="428" cy="80" rx="108" ry="46" transform="rotate(-8 428 80)" />
+        <ellipse cx="436" cy="80" rx="70" ry="30" transform="rotate(-16 436 80)" />
+        <ellipse cx="444" cy="80" rx="36" ry="15" transform="rotate(-24 444 80)" />
+      </g>
+      <g className="scene-float" stroke={ALT} strokeWidth="3">
+        <path d="M150 140V58H200V140ZM146 58H204M158 52H192M166 46H184M175 40V46" />
+        <path d="M158 70H172V84H158ZM178 70H192V84H178Z" />
+        <path d="M158 96H192M158 112H192M175 96V140" opacity=".6" />
+      </g>
+      <circle className="scene-lights" cx="175" cy="37" r="3" fill={INK} />
+    </>
+  );
+}
+
+/** A stone ring of chevrons with a shimmering surface, and a ramp. */
+function RingGate() {
+  const chevrons = Array.from({ length: 9 }, (_, i) => (i * 360) / 9);
+  return (
+    <>
+      <circle cx="420" cy="80" r="68" stroke={INK} strokeWidth="10" opacity=".55" />
+      <circle cx="420" cy="80" r="54" fill={ALT} fillOpacity=".18" />
+      <g className="scene-signal" stroke={ALT} strokeWidth="2" opacity=".7">
+        <path d="M380 70Q420 58 460 70M374 88Q420 100 466 88M392 106Q420 114 448 106" />
+      </g>
+      <g className="scene-lights" fill={INK}>
+        {chevrons.map((angle) => (
+          <path
+            key={angle}
+            d="M414 6L426 6L420 18Z"
+            transform={`rotate(${String(angle)} 420 80)`}
+          />
+        ))}
+      </g>
+      <path d="M330 152H510M352 152L366 140H474L488 152" stroke={INK} strokeWidth="3" />
+    </>
+  );
+}
+
+/** A black hole: a dark sphere ringed in gold light, bent over and under. */
+function BlackHole() {
+  return (
+    <>
+      <ellipse cx="420" cy="84" rx="150" ry="20" stroke={INK} strokeWidth="6" opacity=".7" />
+      <path d="M356 84A64 64 0 0 1 484 84" stroke={INK} strokeWidth="5" opacity=".45" />
+      <circle cx="420" cy="84" r="40" fill="#000" stroke={INK} strokeWidth="2" />
+      <path
+        className="scene-signal"
+        d="M270 84Q420 112 570 84"
+        stroke={ALT}
+        strokeWidth="3"
+        opacity=".8"
+      />
+      <g className="scene-lights" fill={INK}>
+        <circle cx="120" cy="40" r="2" />
+        <circle cx="180" cy="110" r="2" />
+        <circle cx="560" cy="30" r="2" />
+        <circle cx="70" cy="90" r="3" />
+      </g>
+    </>
+  );
+}
+
+/** A battered freighter crossing a big sky over a mesa. */
+function Freighter() {
+  return (
+    <>
+      <path d="M0 140H150L170 118H240L256 140H600" stroke={INK} strokeWidth="2" opacity=".5" />
+      <g className="scene-float" stroke={INK} strokeWidth="3">
+        <path
+          d="M330 76Q360 46 420 50L470 60Q500 66 500 82Q500 98 470 102L420 110Q360 112 330 86Z"
+          fill={INK}
+          fillOpacity=".15"
+        />
+        <path d="M380 60V100M430 54V108M468 70L490 76" />
+        <circle cx="336" cy="70" r="7" stroke={ALT} />
+        <circle cx="336" cy="92" r="7" stroke={ALT} />
+      </g>
+      <path
+        className="scene-signal"
+        d="M326 70H270M326 92H250"
+        stroke={ALT}
+        strokeWidth="4"
+        opacity=".7"
+      />
+      <g className="scene-lights" fill={INK}>
+        <circle cx="90" cy="34" r="2" />
+        <circle cx="200" cy="58" r="2" />
+        <circle cx="560" cy="26" r="2" />
+      </g>
+    </>
+  );
+}
+
+/** Tall slender arches, falling water and drifting leaves. */
+function Valley() {
+  return (
+    <>
+      <g stroke={INK} strokeWidth="3" opacity=".6">
+        <path d="M330 152V70Q360 22 390 70V152M400 152V60Q440 6 480 60V152M490 152V78Q515 40 540 78V152" />
+        <path d="M320 152H550" />
+      </g>
+      <path
+        className="scene-signal"
+        d="M250 0V152M262 10V152M274 0V152"
+        stroke={ALT}
+        strokeWidth="2"
+        opacity=".55"
+      />
+      <g className="scene-float" fill={INK} opacity=".7">
+        <path d="M120 40Q132 28 144 40Q132 52 120 40Z" />
+        <path d="M180 90Q192 78 204 90Q192 102 180 90Z" />
+        <path d="M80 120Q92 108 104 120Q92 132 80 120Z" />
+      </g>
+    </>
+  );
+}
+
+/** A dark keep, ember light in its windows, and wings above it. */
+function Keep() {
+  return (
+    <>
+      <path
+        d="M380 152V60H400V44H412V60H428V44H440V60H460V152ZM360 152V96H380M460 96H480V152"
+        fill={INK}
+        fillOpacity=".15"
+        stroke={INK}
+        strokeWidth="2"
+      />
+      <path
+        className="scene-lights"
+        d="M412 80V92M428 80V92M420 112V124"
+        stroke={ALT}
+        strokeWidth="4"
+      />
+      <path
+        className="scene-float"
+        d="M150 70Q190 30 230 62Q250 40 290 36Q262 58 270 76Q236 66 220 84Q196 64 150 70Z"
+        fill={INK}
+        opacity=".7"
+      />
+      <path d="M290 36L306 30M150 70L132 78" stroke={INK} strokeWidth="2" />
+    </>
+  );
+}
+
+/** Pines under the moon, and a round medallion with a wolf head on it. */
+function Wolf() {
+  return (
+    <>
+      <circle cx="500" cy="40" r="20" fill={INK} opacity=".4" />
+      <path
+        d="M60 152L80 100L100 152M100 152L126 80L152 152M150 152L170 110L190 152M520 152L544 96L568 152"
+        stroke={INK}
+        strokeWidth="2"
+        opacity=".5"
+      />
+      <g className="scene-float">
+        <circle cx="330" cy="82" r="46" stroke={ALT} strokeWidth="4" />
+        <path
+          d="M306 64L318 82L330 72L342 82L354 64L350 98L330 118L310 98Z"
+          stroke={INK}
+          strokeWidth="3"
+          fill={INK}
+          fillOpacity=".12"
+        />
+        <path className="scene-lights" d="M321 92H325M335 92H339" stroke={ALT} strokeWidth="3" />
+      </g>
+    </>
+  );
+}
+
+/** Ribbons of aurora over the north, and a brass compass with its needle. */
+function Aurora() {
+  return (
+    <>
+      <g className="scene-signal" strokeWidth="6" opacity=".6">
+        <path d="M0 50Q100 10 200 46T400 40T600 30" stroke={INK} />
+        <path d="M0 74Q120 40 240 70T460 60T600 56" stroke={ALT} />
+      </g>
+      <g className="scene-float">
+        <circle cx="460" cy="104" r="40" stroke={INK} strokeWidth="4" />
+        <circle cx="460" cy="104" r="30" stroke={ALT} strokeWidth="1.5" opacity=".7" />
+        <path d="M460 68V76M460 132V140M424 104H432M488 104H496" stroke={INK} strokeWidth="3" />
+        <path d="M460 104L478 82M460 104L446 120" stroke={ALT} strokeWidth="3" />
+        <circle cx="460" cy="104" r="4" fill={INK} />
+      </g>
+      <path d="M0 152L120 128L200 146L300 120L380 150" stroke={INK} strokeWidth="2" opacity=".4" />
+    </>
+  );
+}
+
+/** A flat world riding on a turtle, with little towers and water spilling off the edge. */
+function Turtle() {
+  return (
+    <>
+      <g className="scene-float">
+        <ellipse
+          cx="400"
+          cy="70"
+          rx="120"
+          ry="16"
+          fill={INK}
+          fillOpacity=".2"
+          stroke={INK}
+          strokeWidth="2"
+        />
+        <path
+          d="M360 62V44L366 36L372 44V62M410 60V30L418 20L426 30V60"
+          stroke={ALT}
+          strokeWidth="2"
+        />
+        <path
+          d="M280 72Q284 100 278 130M520 72Q516 100 522 130"
+          stroke={ALT}
+          strokeWidth="2"
+          opacity=".6"
+        />
+        <path
+          d="M330 100Q400 68 470 100Q470 124 400 128Q330 124 330 100Z"
+          fill={INK}
+          fillOpacity=".15"
+          stroke={INK}
+          strokeWidth="3"
+        />
+        <path
+          d="M470 104Q496 96 504 110Q492 118 474 114M346 120L334 136M454 120L466 136"
+          stroke={INK}
+          strokeWidth="3"
+        />
+      </g>
+      <g className="scene-lights" fill={INK}>
+        <circle cx="100" cy="40" r="2" />
+        <circle cx="170" cy="110" r="2" />
+        <circle cx="580" cy="34" r="2" />
+      </g>
+    </>
+  );
+}
+
+/** The newer themes' scenes, by theme. */
+const FANDOM_SCENES: Partial<Record<ThemePreset, () => ReactElement>> = {
+  'desert-planet': Desert,
+  'time-vortex': Vortex,
+  'ring-gate': RingGate,
+  'event-horizon': BlackHole,
+  frontier: Freighter,
+  'elven-valley': Valley,
+  'dragon-keep': Keep,
+  'silver-wolf': Wolf,
+  'northern-lights': Aurora,
+  'turtle-world': Turtle,
+};
