@@ -337,7 +337,7 @@ mod tests {
         assert!(join(invitation, "Another device".into()).await.is_err());
         let client = NativeSync::default();
         client
-            .sync(peer.clone(), connection.clone(), false)
+            .sync(peer.clone(), connection.clone(), false, |_, _, _| {})
             .await
             .unwrap();
         assert_eq!(files::read(&peer, "note.md").unwrap().unwrap(), b"desktop");
@@ -356,7 +356,7 @@ mod tests {
         )
         .unwrap();
         let report = client
-            .sync(peer.clone(), connection.clone(), false)
+            .sync(peer.clone(), connection.clone(), false, |_, _, _| {})
             .await
             .unwrap();
         assert_eq!(report.conflicts.len(), 1);
@@ -369,7 +369,7 @@ mod tests {
             b"offline tablet"
         );
         client
-            .sync(peer.clone(), connection.clone(), false)
+            .sync(peer.clone(), connection.clone(), false, |_, _, _| {})
             .await
             .unwrap();
         assert_eq!(
@@ -384,7 +384,7 @@ mod tests {
         )
         .unwrap();
         client
-            .sync(peer.clone(), connection.clone(), false)
+            .sync(peer.clone(), connection.clone(), false, |_, _, _| {})
             .await
             .unwrap();
         assert!(files::read(&root, "note.md").unwrap().is_none());
@@ -393,9 +393,14 @@ mod tests {
         let work_invitation = serde_json::from_str(&host.invitation().unwrap().text).unwrap();
         let work_connection = join(work_invitation, "Work computer".into()).await.unwrap();
         let work = NativeSync::default();
-        work.sync(work_root.clone(), work_connection.clone(), false)
-            .await
-            .unwrap();
+        work.sync(
+            work_root.clone(),
+            work_connection.clone(),
+            false,
+            |_, _, _| {},
+        )
+        .await
+        .unwrap();
         files::apply(
             &work_root,
             "Work findings.md",
@@ -403,11 +408,16 @@ mod tests {
             Some(b"Written at work"),
         )
         .unwrap();
-        work.sync(work_root.clone(), work_connection.clone(), false)
-            .await
-            .unwrap();
+        work.sync(
+            work_root.clone(),
+            work_connection.clone(),
+            false,
+            |_, _, _| {},
+        )
+        .await
+        .unwrap();
         client
-            .sync(peer.clone(), connection.clone(), false)
+            .sync(peer.clone(), connection.clone(), false, |_, _, _| {})
             .await
             .unwrap();
         assert_eq!(
@@ -415,11 +425,16 @@ mod tests {
             b"Written at work"
         );
         files::apply(&root, "Home findings.md", None, Some(b"Written at home")).unwrap();
-        work.sync(work_root.clone(), work_connection.clone(), false)
-            .await
-            .unwrap();
+        work.sync(
+            work_root.clone(),
+            work_connection.clone(),
+            false,
+            |_, _, _| {},
+        )
+        .await
+        .unwrap();
         client
-            .sync(peer.clone(), connection.clone(), false)
+            .sync(peer.clone(), connection.clone(), false, |_, _, _| {})
             .await
             .unwrap();
         assert_eq!(
@@ -437,10 +452,19 @@ mod tests {
             .unwrap()
             .cert
             .pem();
-        assert!(client.sync(peer.clone(), wrong, false).await.is_err());
+        assert!(client
+            .sync(peer.clone(), wrong, false, |_, _, _| {})
+            .await
+            .is_err());
         host.revoke_all().unwrap();
-        assert!(client.sync(peer.clone(), connection, false).await.is_err());
-        assert!(work.sync(work_root, work_connection, false).await.is_err());
+        assert!(client
+            .sync(peer.clone(), connection, false, |_, _, _| {})
+            .await
+            .is_err());
+        assert!(work
+            .sync(work_root, work_connection, false, |_, _, _| {})
+            .await
+            .is_err());
         host.stop().await.unwrap();
         client.stop().await.unwrap();
         work.stop().await.unwrap();
@@ -716,6 +740,7 @@ impl NativeSync {
         root: PathBuf,
         connection: Connection,
         other_sync_stopped: bool,
+        progress: impl Fn(usize, usize, &str) + Send,
     ) -> Result<Report> {
         let _gate = self.client_gate.lock().await;
         check_engine(&root, other_sync_stopped)?;
@@ -766,7 +791,8 @@ impl NativeSync {
             .chain(base.keys())
             .cloned()
             .collect();
-        for path in paths {
+        let total = paths.len();
+        for (done, path) in paths.into_iter().enumerate() {
             if report.skipped.contains(&path) {
                 continue;
             }
@@ -776,7 +802,12 @@ impl NativeSync {
             let l = local.files.get(&path).map(|e| e.hash.as_str());
             let r = remote.files.get(&path).map(|e| e.hash.as_str());
             let b = base.get(&path).map(|s| s.as_str());
-            match files::action(b, l, r) {
+            let action = files::action(b, l, r);
+            if action != Action::Same || done % 64 == 0 {
+                progress(done, total, &path);
+            }
+            match action {
+                Action::Same if b == r => continue,
                 Action::Same => {}
                 Action::Push => {
                     let bytes = files::read(&root, &path)?;

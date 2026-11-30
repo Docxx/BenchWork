@@ -38,6 +38,9 @@ export default defineModule({
     ctx.assistant.action(compareAction(ctx));
     ctx.assistant.action(citationCheckAction(ctx, library));
     const zotero = new ZoteroConnection(ctx, library);
+    ctx.onDispose(() => {
+      zotero.dispose();
+    });
     ctx.views.registerPageView({
       id: 'references.branchOutline',
       title: 'Branch to writing outline',
@@ -49,7 +52,8 @@ export default defineModule({
     ctx.views.registerPageView({
       id: 'references.zoteroLibrary',
       title: 'Zotero references',
-      render: () => createElement(LibraryBrowser, { ctx, library, zotero }),
+      render: (param) =>
+        createElement(LibraryBrowser, { ctx, library, zotero, resume: param === 'resume' }),
       tool: {
         icon: createElement(Library, { size: 18 }),
         hint: 'Browse references and download papers',

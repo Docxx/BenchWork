@@ -41,7 +41,7 @@ function doiLink(ref: Reference): string {
 
 /** Which references have a PDF in the vault, kept up to date as PDFs come and go. */
 function usePdfIndex(ctx: ModuleContext) {
-  const [pdfs, setPdfs] = useState<Record<string, string>>({});
+  const [pdfs, setPdfs] = useState<Record<string, string[]>>({});
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -57,7 +57,11 @@ function usePdfIndex(ctx: ModuleContext) {
       );
       if (live && version === current) {
         setReady(true);
-        setPdfs(Object.fromEntries(found.filter((row) => row !== null)));
+        const byKey: Record<string, string[]> = Object.create(null) as Record<string, string[]>;
+        for (const row of found) {
+          if (row) (byKey[row[0]] ??= []).push(row[1]);
+        }
+        setPdfs(byKey);
         setError('');
       }
     };
@@ -106,14 +110,27 @@ function tree(collections: readonly Collection[]): { c: Collection; depth: numbe
  * The Zotero library page: collections and tags down the side, a sortable
  * table in the middle, and the chosen reference's details beside it.
  */
+interface LibraryPosition {
+  filter: LibraryFilter;
+  sort: LibrarySort;
+  descending: boolean;
+  needsPdf: boolean;
+  hasNote: boolean;
+  chosen: string | null;
+  selected: string[];
+}
+const positions = new WeakMap<LibraryState, LibraryPosition>();
+
 export function LibraryBrowser({
   ctx,
   library,
   zotero,
+  resume = false,
 }: {
   ctx: ModuleContext;
   library: LibraryState;
   zotero: ZoteroConnection;
+  resume?: boolean;
 }) {
   const snap = useSyncExternalStore(library.subscribe, library.current);
   const account = useSyncExternalStore(zotero.subscribe, zotero.current);
@@ -121,13 +138,17 @@ export function LibraryBrowser({
     void zotero.syncIfStale();
   }, [zotero]);
 
-  const [filter, setFilter] = useState<LibraryFilter>(NO_FILTER);
-  const [sort, setSort] = useState<LibrarySort>('added');
-  const [descending, setDescending] = useState(true);
-  const [needsPdf, setNeedsPdf] = useState(false);
-  const [hasNote, setHasNote] = useState(false);
-  const [chosen, setChosen] = useState<string | null>(null);
-  const [selected, setSelected] = useState<string[]>([]);
+  const position = resume ? positions.get(library) : undefined;
+  const [wrapTitles, setWrapTitles] = useState(
+    () => localStorage.getItem('benchwork.zotero.wrapTitles') === 'true',
+  );
+  const [filter, setFilter] = useState<LibraryFilter>(position?.filter ?? NO_FILTER);
+  const [sort, setSort] = useState<LibrarySort>(position?.sort ?? 'added');
+  const [descending, setDescending] = useState(position?.descending ?? true);
+  const [needsPdf, setNeedsPdf] = useState(position?.needsPdf ?? false);
+  const [hasNote, setHasNote] = useState(position?.hasNote ?? false);
+  const [chosen, setChosen] = useState<string | null>(position?.chosen ?? null);
+  const [selected, setSelected] = useState<string[]>(position?.selected ?? []);
   const [compare, setCompare] = useState(false);
   const { pdfs, setPdfs, ready: pdfIndexReady, error: pdfError } = usePdfIndex(ctx);
 
@@ -214,7 +235,10 @@ export function LibraryBrowser({
           const bytes = await ctx.files.downloadPaper(url);
           controller.signal.throwIfAborted();
           const path = await saveReferencePdf(ctx, ref, bytes);
-          setPdfs((prev) => ({ ...prev, [ref.key]: path }));
+          setPdfs((prev) => ({
+            ...prev,
+            [ref.key]: [...new Set([...(prev[ref.key] ?? []), path])],
+          }));
           saved++;
         } catch {
           unavailable++;
@@ -307,13 +331,15 @@ export function LibraryBrowser({
           {tags.length > 0 && (
             <>
               <p className="zl-group">Tags</p>
-              {tags.map((t) => (
-                <div key={t}>
-                  {navButton(t, filter.tag === t, () => {
-                    update({ tag: filter.tag === t ? null : t });
-                  })}
-                </div>
-              ))}
+              <div className="zl-tags" aria-label="Reference tags" role="group">
+                {tags.map((t) => (
+                  <div key={t}>
+                    {navButton(t, filter.tag === t, () => {
+                      update({ tag: filter.tag === t ? null : t });
+                    })}
+                  </div>
+                ))}
+              </div>
             </>
           )}
           <div className="zl-sync">
@@ -344,6 +370,7 @@ export function LibraryBrowser({
                 </span>
               )
             )}
+            {account.pdfStatus && <p role="status">{account.pdfStatus}</p>}
             {account.error && <p role="alert">{account.error}</p>}
           </div>
         </nav>
@@ -359,6 +386,17 @@ export function LibraryBrowser({
             }}
           />
           <div className="zl-filters">
+            <label>
+              <input
+                type="checkbox"
+                checked={wrapTitles}
+                onChange={(event) => {
+                  setWrapTitles(event.target.checked);
+                  localStorage.setItem('benchwork.zotero.wrapTitles', String(event.target.checked));
+                }}
+              />{' '}
+              Wrap titles
+            </label>
             <label>
               From{' '}
               <input
@@ -448,7 +486,7 @@ export function LibraryBrowser({
           {rows.length === 0 ? (
             <p className="hint">No matching references.</p>
           ) : (
-            <table className="zl-table">
+            <table className={wrapTitles ? 'zl-table zl-wrap-titles' : 'zl-table'}>
               <thead>
                 <tr>
                   <th className="zl-pick">
@@ -489,7 +527,7 @@ export function LibraryBrowser({
                       <button
                         type="button"
                         className="zl-title"
-                        title={`@${ref.key}`}
+                        title={ref.title || ref.key}
                         onClick={(e) => {
                           e.stopPropagation();
                           setChosen(ref.key);
@@ -522,11 +560,32 @@ export function LibraryBrowser({
               ctx={ctx}
               reference={current}
               collections={snap.collections}
-              pdf={pdfs[current.key] ?? ''}
+              pdfs={pdfs[current.key] ?? []}
               hasNote={withNotes.has(current.key)}
               busy={downloading}
               onPdf={(path) => {
-                setPdfs((prev) => ({ ...prev, [current.key]: path }));
+                setPdfs((prev) => ({
+                  ...prev,
+                  [current.key]: [...new Set([...(prev[current.key] ?? []), path])],
+                }));
+              }}
+              onOpenPdf={(path) => {
+                positions.set(library, {
+                  filter,
+                  sort,
+                  descending,
+                  needsPdf,
+                  hasNote,
+                  chosen,
+                  selected,
+                });
+                void ctx.app.open(path, {
+                  returnTo: {
+                    id: 'references.zoteroLibrary',
+                    label: 'Zotero references',
+                    param: 'resume',
+                  },
+                });
               }}
               onNote={() => {
                 void openNote(ctx, library, current.key).then(() => {
@@ -547,19 +606,21 @@ function Details({
   ctx,
   reference: ref,
   collections,
-  pdf,
+  pdfs,
   hasNote,
   busy,
   onPdf,
+  onOpenPdf,
   onNote,
 }: {
   ctx: ModuleContext;
   reference: Reference;
   collections: readonly Collection[];
-  pdf: string;
+  pdfs: readonly string[];
   hasNote: boolean;
   busy: boolean;
   onPdf: (path: string) => void;
+  onOpenPdf: (path: string) => void;
   onNote: () => void;
 }) {
   const [download, setDownload] = useState(false);
@@ -610,10 +671,19 @@ function Details({
         </div>
       )}
       <div className="zl-detail-actions">
-        {pdf ? (
-          <button type="button" className="zl-plain" onClick={() => void ctx.app.open(pdf)}>
-            Open PDF
-          </button>
+        {pdfs.length ? (
+          pdfs.map((pdf) => (
+            <button
+              key={pdf}
+              type="button"
+              className="zl-plain"
+              onClick={() => {
+                onOpenPdf(pdf);
+              }}
+            >
+              {pdfs.length === 1 ? 'Open PDF' : 'Open PDF · ' + (pdf.split('/').at(-1) ?? pdf)}
+            </button>
+          ))
         ) : download ? (
           <ReferenceDownload ctx={ctx} reference={ref} onSaved={onPdf} />
         ) : (

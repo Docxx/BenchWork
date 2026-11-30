@@ -131,6 +131,7 @@ type CardNode = Node<CardData>;
 type ArrowEdge = Edge<{ link: CanvasLink }>;
 
 interface CanvasActions {
+  locked: boolean;
   ctx: ModuleContext;
   setText: (id: string, text: string) => void;
   /** Keeps suggested cards, or takes them away. */
@@ -287,13 +288,14 @@ function CardFrame({
   onDoubleClick?: () => void;
   children: ReactNode;
 }) {
-  const { ctx, decide } = useActions();
+  const { ctx, decide, locked } = useActions();
   const look = cardLook(item);
   const link = look.link;
   const suggested = item['suggested'] !== undefined;
   return (
     <div
       className={suggested ? `${cardClass(look, kind)} suggested` : cardClass(look, kind)}
+      inert={locked}
       style={cardStyle(look)}
       title={title}
       onDoubleClick={onDoubleClick}
@@ -599,7 +601,9 @@ function Board({ ctx, path }: { ctx: ModuleContext; path: string }) {
   const [problem, setProblem] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [locked, setLocked] = useState(false);
   const [changedElsewhere, setChangedElsewhere] = useState(false);
+  const readOnly = changedElsewhere || locked;
   const [reads, setReads] = useState(0);
   /** How far out the view is: near, far (small words hidden) or farther (all words hidden). */
   const [distance, setDistance] = useState<'near' | 'far' | 'farther'>('near');
@@ -1047,7 +1051,14 @@ function Board({ ctx, path }: { ctx: ModuleContext; path: string }) {
   };
 
   const pasteImage = useEffectEvent((event: ClipboardEvent) => {
-    if (!loaded || blocked.current || !board.current || !(event.target instanceof Element)) return;
+    if (
+      !loaded ||
+      locked ||
+      blocked.current ||
+      !board.current ||
+      !(event.target instanceof Element)
+    )
+      return;
     if (event.target.closest('input, textarea, [contenteditable="true"], [role="dialog"]')) return;
     if (
       event.target !== document.body &&
@@ -1251,7 +1262,7 @@ function Board({ ctx, path }: { ctx: ModuleContext; path: string }) {
   if (!loaded) return <p className="hint">Reading the canvas…</p>;
 
   return (
-    <Actions.Provider value={{ ctx, setText, decide }}>
+    <Actions.Provider value={{ ctx, setText, decide, locked }}>
       <div className="canvas-view">
         {suggestions.count > 0 && (
           <div className="canvas-suggestions" role="status">
@@ -1262,7 +1273,7 @@ function Board({ ctx, path }: { ctx: ModuleContext; path: string }) {
             </span>
             <button
               type="button"
-              disabled={deciding || changedElsewhere}
+              disabled={deciding || readOnly}
               onClick={() => {
                 decide(null, true);
               }}
@@ -1272,7 +1283,7 @@ function Board({ ctx, path }: { ctx: ModuleContext; path: string }) {
             <button
               type="button"
               className="quiet"
-              disabled={deciding || changedElsewhere}
+              disabled={deciding || readOnly}
               onClick={() => {
                 decide(null, false);
               }}
@@ -1282,14 +1293,26 @@ function Board({ ctx, path }: { ctx: ModuleContext; path: string }) {
           </div>
         )}
         <div className="canvas-toolbar">
-          <AssistantActions
-            ctx={ctx}
-            where="canvas"
-            target={{
-              path,
-              data: selectedCards.length === 1 ? { selected: selectedCards[0]?.id } : {},
+          <button
+            type="button"
+            aria-pressed={locked}
+            onClick={() => {
+              setLocked(!locked);
             }}
-          />
+            title="Lock the layout and drag anywhere to pan"
+          >
+            {locked ? 'Unlock map' : 'Lock map'}
+          </button>
+          {!locked && (
+            <AssistantActions
+              ctx={ctx}
+              where="canvas"
+              target={{
+                path,
+                data: selectedCards.length === 1 ? { selected: selectedCards[0]?.id } : {},
+              }}
+            />
+          )}
           <button
             type="button"
             title={
@@ -1300,7 +1323,7 @@ function Board({ ctx, path }: { ctx: ModuleContext; path: string }) {
             disabled={
               !ctx.views.hasPageView('references.branchOutline') ||
               selectedCards.length !== 1 ||
-              changedElsewhere
+              readOnly
             }
             onClick={() => {
               const root = selectedCards[0];
@@ -1319,7 +1342,7 @@ function Board({ ctx, path }: { ctx: ModuleContext; path: string }) {
           >
             Create writing outline
           </button>
-          {selectedArrows.length > 0 && !changedElsewhere && (
+          {selectedArrows.length > 0 && !readOnly && (
             <select
               aria-label="Relationship"
               value=""
@@ -1336,14 +1359,14 @@ function Board({ ctx, path }: { ctx: ModuleContext; path: string }) {
           )}
           <button
             type="button"
-            disabled={changedElsewhere}
+            disabled={readOnly}
             onClick={() => {
               add('text', { text: '' });
             }}
           >
             Add card
           </button>
-          <button type="button" disabled={changedElsewhere} onClick={() => void addPage()}>
+          <button type="button" disabled={readOnly} onClick={() => void addPage()}>
             Add page…
           </button>
           <button
@@ -1357,25 +1380,25 @@ function Board({ ctx, path }: { ctx: ModuleContext; path: string }) {
           </button>
           <button
             type="button"
-            disabled={changedElsewhere || capturing}
+            disabled={readOnly || capturing}
             title="Choose a screen, window or tab to capture. You can also paste an image onto this board."
             onClick={() => void takeScreenshot()}
           >
             {capturing ? 'Taking screenshot…' : 'Take screenshot'}
           </button>
-          <button type="button" disabled={changedElsewhere} onClick={() => void addFiles()}>
+          <button type="button" disabled={readOnly} onClick={() => void addFiles()}>
             Add image or file…
           </button>
           <button
             type="button"
-            disabled={changedElsewhere}
+            disabled={readOnly}
             onClick={() => add('text', { ...sticky, text: '' })}
           >
             Sticky note
           </button>
           <button
             type="button"
-            disabled={changedElsewhere}
+            disabled={readOnly}
             aria-expanded={batch !== null}
             onClick={() => {
               setBatch(batch === null ? '' : null);
@@ -1385,7 +1408,7 @@ function Board({ ctx, path }: { ctx: ModuleContext; path: string }) {
           </button>
           <button
             type="button"
-            disabled={changedElsewhere}
+            disabled={readOnly}
             onClick={() =>
               add('text', { text: '', fill: 'none', border: 'none', textSize: 'large', height: 60 })
             }
@@ -1394,7 +1417,7 @@ function Board({ ctx, path }: { ctx: ModuleContext; path: string }) {
           </button>
           <button
             type="button"
-            disabled={changedElsewhere || selectedCards.length !== 1}
+            disabled={readOnly || selectedCards.length !== 1}
             onClick={() => {
               if (selectedCards[0]) addBranch(selectedCards[0]);
             }}
@@ -1403,7 +1426,7 @@ function Board({ ctx, path }: { ctx: ModuleContext; path: string }) {
           </button>
           <button
             type="button"
-            disabled={changedElsewhere || !parent}
+            disabled={readOnly || !parent}
             title="Add another branch to the same parent"
             onClick={() => {
               if (parent) addBranch(parent);
@@ -1413,7 +1436,7 @@ function Board({ ctx, path }: { ctx: ModuleContext; path: string }) {
           </button>
           <select
             aria-label="Insert shape"
-            disabled={changedElsewhere}
+            disabled={readOnly}
             value=""
             onChange={(e) => {
               add('text', { text: '', shape: e.target.value, height: 100 });
@@ -1429,7 +1452,7 @@ function Board({ ctx, path }: { ctx: ModuleContext; path: string }) {
           </select>
           <button
             type="button"
-            disabled={changedElsewhere || selectedCards.length !== 2}
+            disabled={readOnly || selectedCards.length !== 2}
             title="Draw an arrow between the selected cards"
             onClick={() => {
               const [from, to] = selectedCards;
@@ -1446,7 +1469,7 @@ function Board({ ctx, path }: { ctx: ModuleContext; path: string }) {
           </button>
           <MapBackground
             value={background}
-            disabled={changedElsewhere}
+            disabled={readOnly}
             onChange={(colour) => {
               if (!base.current) return;
               const doc = { ...base.current };
@@ -1489,7 +1512,7 @@ function Board({ ctx, path }: { ctx: ModuleContext; path: string }) {
             }}
           />
         )}
-        {batch !== null && !changedElsewhere && (
+        {batch !== null && !readOnly && (
           <form
             className="canvas-batch"
             onSubmit={(e) => {
@@ -1559,9 +1582,11 @@ function Board({ ctx, path }: { ctx: ModuleContext; path: string }) {
         )}
         <div className="canvas-toolbar canvas-arrange">
           <span className="hint">
-            Shift-drag to select cards. Drag between dots to connect them.
+            {locked
+              ? 'Map locked. Drag anywhere to pan.'
+              : 'Shift-drag to select cards. Drag between dots to connect them.'}
           </span>
-          {selectedCards.length > 0 && !changedElsewhere && (
+          {selectedCards.length > 0 && !readOnly && (
             <>
               <button
                 type="button"
@@ -1595,7 +1620,7 @@ function Board({ ctx, path }: { ctx: ModuleContext; path: string }) {
             </>
           )}
         </div>{' '}
-        {!changedElsewhere && (
+        {!readOnly && (
           <CanvasStyleBar
             cards={selectedCards.map((n) => n.data.item)}
             arrows={selectedArrows.map(linkOf)}
@@ -1636,7 +1661,7 @@ function Board({ ctx, path }: { ctx: ModuleContext; path: string }) {
         )}
         <div
           ref={board}
-          className={distance === 'near' ? 'canvas-board' : `canvas-board ${distance}`}
+          className={`canvas-board ${distance} ${locked ? 'pan-locked' : ''}`}
           aria-label="Canvas"
         >
           <ReactFlow
@@ -1651,10 +1676,15 @@ function Board({ ctx, path }: { ctx: ModuleContext; path: string }) {
             onConnect={onConnect}
             onConnectEnd={onConnectEnd}
             connectionMode={ConnectionMode.Loose}
-            deleteKeyCode={changedElsewhere ? null : ['Delete', 'Backspace']}
+            deleteKeyCode={readOnly ? null : ['Delete', 'Backspace']}
             zoomOnDoubleClick={false}
-            nodesDraggable={!changedElsewhere}
-            nodesConnectable={!changedElsewhere}
+            elementsSelectable={!locked}
+            nodesFocusable={!locked}
+            edgesFocusable={!locked}
+            selectionKeyCode={locked ? null : 'Shift'}
+            panOnDrag
+            nodesDraggable={!readOnly}
+            nodesConnectable={!readOnly}
             fitView
             minZoom={minZoom}
             onlyRenderVisibleElements
@@ -1670,7 +1700,7 @@ function Board({ ctx, path }: { ctx: ModuleContext; path: string }) {
             proOptions={{ hideAttribution: true }}
             onPaneClick={(e) => {
               // Double-click on empty space: a new card there.
-              if (e.detail === 2 && !changedElsewhere) {
+              if (e.detail === 2 && !readOnly) {
                 add(
                   'text',
                   { text: '' },
@@ -1679,7 +1709,7 @@ function Board({ ctx, path }: { ctx: ModuleContext; path: string }) {
               }
             }}
             onEdgeDoubleClick={(_e, edge) => {
-              nameArrow(edge);
+              if (!readOnly) nameArrow(edge);
             }}
           >
             <Background gap={24} bgColor={background ?? 'var(--bg)'} />

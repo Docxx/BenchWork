@@ -21,6 +21,9 @@ const PDF_PAGES = 200;
 
 /** The main area for a file that is not a page: a module's view, or a preview. */
 export function FileView({ path }: { path: string }) {
+  const origin = useApp((s) => s.fileReturnView);
+  const openView = useApp((s) => s.openModuleView);
+  const saveEditors = useApp((s) => s.saveEditors);
   const handlers = useApp((s) => s.fileHandlers);
   const version = useApp((s) => s.fileVersion);
   const handler = handlerFor(handlers, path);
@@ -35,6 +38,19 @@ export function FileView({ path }: { path: string }) {
   return (
     <article className="file-view" aria-label={title}>
       <header className="file-header" data-window-drag>
+        {origin && (
+          <button
+            type="button"
+            className="quiet"
+            onClick={() => {
+              void saveEditors().then((saved) => {
+                if (saved) void openView(origin.id, origin.param);
+              });
+            }}
+          >
+            ← Back to {origin.label}
+          </button>
+        )}
         <h1 className="file-title">{title}</h1>
         <span className="file-kind">{handler?.name ?? kindLabel(path)}</span>
         <OpenInSystem path={path} />

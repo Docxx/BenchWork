@@ -51,7 +51,10 @@ test('browses a Zotero library by collection and tag, sorts it, and shows detail
         DOI: '10.1038/nri3763',
         abstract: 'Much of our knowledge of innate immunity comes from the fruit fly.',
         'zotero-collections': ['C2'],
-        'zotero-tags': ['review'],
+        'zotero-tags': [
+          'review',
+          ...Array.from({ length: 40 }, (_, i) => 'long-tag-'.repeat(8) + String(i)),
+        ],
         'zotero-added': '2025-01-01T00:00:00Z',
       },
       {
@@ -79,6 +82,12 @@ test('browses a Zotero library by collection and tag, sorts it, and shows detail
   });
   const rows = library.getByRole('table').getByRole('row');
   await expect(rows).toHaveCount(4);
+  const tags = library.getByRole('group', { name: 'Reference tags' });
+  expect(
+    await tags.evaluate(
+      (el) => el.scrollHeight > el.clientHeight && el.scrollWidth <= el.clientWidth,
+    ),
+  ).toBe(true);
   // Newest added first.
   await expect(rows.nth(1)).toContainText('Kounatidis');
 
@@ -154,6 +163,16 @@ test('downloads missing PDFs for matching references and skips saved papers on r
   await download.click();
   await expect(library.getByText('PDFs saved: 0. Still missing: 1.')).toBeVisible();
   expect(downloads).toBe(1);
+  await library.getByRole('checkbox', { name: 'Wrap titles' }).check();
+  await expect(row.getByRole('button', { name: 'Matched paper' })).toHaveCSS(
+    'white-space',
+    'normal',
+  );
+  await library.getByRole('button', { name: 'Open PDF', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to Zotero references' }).click();
+  await expect(library.getByRole('searchbox')).toHaveValue('Matched');
+  await expect(library.getByRole('heading', { name: 'Matched paper' })).toBeVisible();
+  await expect(library.getByRole('checkbox', { name: 'Wrap titles' })).toBeChecked();
 });
 
 test('gets a PDF the publisher refuses through a browser window', async ({ page }) => {

@@ -1,4 +1,4 @@
-import type { SyncConnection, SyncPairing, SyncReport } from '../platform/types';
+import type { SyncActivity, SyncConnection, SyncPairing, SyncReport } from '../platform/types';
 import { describeError, type StoreContext } from './context';
 interface Saved {
   mode: 'host' | 'client';
@@ -20,6 +20,7 @@ export interface NativeSyncSlice {
     pairing: SyncPairing | null;
     lastSync: string | null;
     report: SyncReport | null;
+    activity: SyncActivity | null;
     needsConfirmation: boolean;
     confirmed: boolean;
   };
@@ -55,6 +56,7 @@ export function createNativeSyncSlice(ctx: StoreContext): NativeSyncSlice {
     pairing: null as SyncPairing | null,
     lastSync: null as string | null,
     report: null as SyncReport | null,
+    activity: null as SyncActivity | null,
     needsConfirmation: false,
     confirmed: false,
   });
@@ -70,7 +72,7 @@ export function createNativeSyncSlice(ctx: StoreContext): NativeSyncSlice {
       })
       .finally(() => {
         active = null;
-        patch({ busy: false });
+        patch({ busy: false, activity: null });
       });
     active = pending;
     await pending;
@@ -89,7 +91,11 @@ export function createNativeSyncSlice(ctx: StoreContext): NativeSyncSlice {
     await get().savePageNow();
     if (get().saveState === 'error' || get().pageConflict !== null)
       throw new Error('Save the open page successfully before syncing.');
-    const report = await native.sync(connection, get().desktopSync.confirmed);
+    const started = Date.now();
+    patch({ activity: { phase: 'Checking files', started, done: 0 } });
+    const report = await native.sync(connection, get().desktopSync.confirmed, (progress) => {
+      patch({ activity: { phase: 'Syncing desktop files', started, ...progress } });
+    });
     patch({
       running: true,
       lastSync: new Date().toISOString(),

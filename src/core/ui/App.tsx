@@ -1,3 +1,4 @@
+import { SyncProgress } from './SyncProgress';
 import { useEffect, useState } from 'react';
 import { prepareTimerAudio } from '../audio/timerSound';
 import type { PenMode } from '../settings/appSettings';
@@ -142,6 +143,7 @@ export function App() {
   return (
     <>
       <Screen />
+      <SyncProgress />
       <StudioAmbience />
       <FeedbackTools />
       {workspaceView !== 'settings' && <AppUpdates compact />}

@@ -1,4 +1,5 @@
 import * as Y from 'yjs';
+import type { SyncActivity } from '../platform/types';
 import type { PlatformAdapter } from '../platform';
 import { CHUNK, MAX_FILE, fromBase64, toBase64, seal, unseal, sha256 } from './relayCrypto';
 import { RelayClient, type RelayConnection } from './relayClient';
@@ -69,6 +70,7 @@ interface Checkpoint {
 }
 /** How far a sync has got, for the status line. */
 export interface RelayProgress {
+  activity?: SyncActivity;
   files: number;
   total: number;
   sent: number;
@@ -76,6 +78,12 @@ export interface RelayProgress {
 /** A short status line, such as "Sending files: 120 of 1,019 read, 312 pieces sent". */
 export function describeProgress(progress: RelayProgress): string {
   const n = (value: number) => value.toLocaleString('en-GB');
+  if (progress.activity) {
+    const { phase, done, total, path } = progress.activity;
+    const count =
+      total === undefined ? (done ? ' · ' + n(done) : '') : ' · ' + n(done) + ' of ' + n(total);
+    return phase + count + (path ? ' · ' + path : '');
+  }
   const pieces = `${n(progress.sent)} ${progress.sent === 1 ? 'piece' : 'pieces'} sent`;
   if (!progress.total) return `Sending changes: ${pieces}`;
   return `Sending files: ${n(progress.files)} of ${n(progress.total)} read, ${pieces}`;
@@ -273,8 +281,27 @@ export class RelayEngine {
     }
     await this.persist();
   }
+  private activity(phase: SyncActivity['phase'], done = 0, total?: number, path?: string) {
+    const previous = this.progress.activity;
+    const started =
+      previous?.phase === phase &&
+      (phase !== 'Downloading file' || path === previous.path) &&
+      done > 0
+        ? previous.started
+        : Date.now();
+    this.progress.activity = {
+      phase,
+      done,
+      started,
+      ...(total !== undefined ? { total } : {}),
+      ...(path ? { path } : {}),
+    };
+    this.onProgress({ ...this.progress });
+  }
   private async upload(report: RelayReport): Promise<void> {
     // Each file's chunks are queued before the catalogue revision that references them.
+    const total = this.state.pending.length;
+    if (total) this.activity('Sending changes', 0, total);
     let sent: Pending[] = [];
     const save = async () => {
       if (!sent.length) return;
@@ -293,7 +320,7 @@ export class RelayEngine {
         sent.push(item);
         report.uploaded += 1;
         this.progress.sent += 1;
-        this.onProgress({ ...this.progress });
+        this.activity('Sending changes', total - this.state.pending.length, total);
         // A crash before the next checkpoint resends these envelopes; the server deduplicates.
         if (sent.length >= SAVE_EVERY) await save();
       }
@@ -302,6 +329,7 @@ export class RelayEngine {
     }
   }
   private async pull(report: RelayReport): Promise<void> {
+    this.activity('Receiving changes');
     for (;;) {
       const result = await this.client.call<{
         events: { seq: number; id: string; payload: string }[];
@@ -370,6 +398,7 @@ export class RelayEngine {
         this.state.cursor = event.seq;
         await this.persist();
         report.downloaded += 1;
+        this.activity('Receiving changes', report.downloaded);
       }
     }
   }
@@ -377,10 +406,12 @@ export class RelayEngine {
     const found = new Map<string, string>(),
       names = new Set<string>();
     let entries = 0;
+    this.activity('Checking files');
     const visit = async (folder: string) => {
       for (const entry of await this.platform.listDir(folder)) {
         if (++entries > 25000) throw new Error('This vault exceeds the cloud sync entry limit.');
         const path = entry.path;
+        if (entries % 64 === 0) this.activity('Checking files', entries, undefined, path);
         if (entry.isDir) {
           if (
             path === '.benchwork' ||
@@ -502,8 +533,8 @@ export class RelayEngine {
         await this.upload(report);
         queued = 0;
       }
+      this.activity('Preparing files', this.progress.files, changed.length, path);
       this.progress.files += 1;
-      this.onProgress({ ...this.progress });
       const before = this.state.projected[path];
       // Conflict projections become their own file when changed, rather than editing the winner.
       const old = before && files(this.doc).get(before.object);
@@ -558,24 +589,28 @@ export class RelayEngine {
     }
     await this.journal();
   }
-  private async bytes(target: Target): Promise<Uint8Array> {
+  private async bytes(target: Target, path: string): Promise<Uint8Array> {
     if (target.text !== undefined) return enc.encode(target.text);
     const revision = target.binary;
     if (!revision) throw new Error('Missing sync file content.');
     const bytes = new Uint8Array(revision.size ?? 0);
     let offset = 0;
-    for (const id of revision.chunks ?? []) {
-      const result = await this.client.call<{ payload: string }>('get', { id });
-      const chunk = await unseal(
-        this.connection.key,
-        this.connection.vault,
-        id,
-        'blob',
-        result.payload,
+    const chunks = revision.chunks ?? [];
+    this.activity('Downloading file', 0, chunks.length, path);
+    // Fetch independent encrypted pieces four at a time; assemble in catalogue order.
+    for (let i = 0; i < chunks.length; i += 4) {
+      const pieces = await Promise.all(
+        chunks.slice(i, i + 4).map(async (id) => {
+          const result = await this.client.call<{ payload: string }>('get', { id });
+          return unseal(this.connection.key, this.connection.vault, id, 'blob', result.payload);
+        }),
       );
-      if (offset + chunk.length > bytes.length) throw new Error('Attachment size mismatch.');
-      bytes.set(chunk, offset);
-      offset += chunk.length;
+      for (const chunk of pieces) {
+        if (offset + chunk.length > bytes.length) throw new Error('Attachment size mismatch.');
+        bytes.set(chunk, offset);
+        offset += chunk.length;
+      }
+      this.activity('Downloading file', i + pieces.length, chunks.length, path);
     }
     if (offset !== bytes.length || (await sha256(bytes)) !== revision.hash)
       throw new Error('Attachment verification failed. Local content was kept.');
@@ -593,12 +628,17 @@ export class RelayEngine {
         unchanged.hash === expected
       )
         continue;
-      const bytes = await this.bytes(target),
+      this.activity('Updating local files', 0, undefined, path);
+      // The scan has already verified this local binary. Avoid downloading our own upload.
+      let hash = target.binary?.hash;
+      if (!hash || hash !== expected) {
+        const bytes = await this.bytes(target, path);
         hash = await sha256(bytes);
-      if (hash !== expected) {
-        if (!(await this.platform.relay?.apply(path, expected, toBase64(bytes)))) {
-          this.scanHashes.delete(path);
-          throw new Error(`New local edits were kept; sync will retry: ${path}`);
+        if (hash !== expected) {
+          if (!(await this.platform.relay?.apply(path, expected, toBase64(bytes)))) {
+            this.scanHashes.delete(path);
+            throw new Error(`New local edits were kept; sync will retry: ${path}`);
+          }
         }
       }
       this.state.projected[path] = { object: target.object, revision: target.revision, hash };
@@ -621,6 +661,7 @@ export class RelayEngine {
     }
   }
   async sync(): Promise<RelayReport> {
+    this.progress = { files: 0, total: 0, sent: 0 };
     const report: RelayReport = { uploaded: 0, downloaded: 0, conflicts: [], skipped: [] };
     if (this.state.projection) {
       // Finish a journalled export after a crash before importing file changes as
@@ -697,6 +738,7 @@ export class RelayEngine {
     this.state.projection = null;
     this.state.basis = null;
     await this.persist();
+    this.activity('Finishing sync');
     return { ...report, conflicts: [...new Set(report.conflicts)] };
   }
 }

@@ -365,12 +365,17 @@ async fn native_sync_run(
     sync: State<'_, native_sync::NativeSync>,
     connection: native_sync::Connection,
     other_sync_stopped: bool,
+    progress: tauri::ipc::Channel<serde_json::Value>,
 ) -> Result<native_sync::Report, String> {
     main_window(&window).map_err(|e| e.message)?;
     sync.sync(
         state.root().map_err(|e| e.message)?,
         connection,
         other_sync_stopped,
+        |done, total, path| {
+            let _ =
+                progress.send(serde_json::json!({ "done": done, "total": total, "path": path }));
+        },
     )
     .await
 }
@@ -812,11 +817,12 @@ async fn launch_program(window: tauri::WebviewWindow, path: String) -> VaultResu
     web_link::launch_program(std::path::Path::new(&path))
 }
 
-/// Fetch a user-selected public PDF without browser cookies or credentials.
+/// Fetch a PDF, optionally authenticating the initial request to Zotero Storage.
 #[tauri::command]
 async fn download_paper(
     window: tauri::WebviewWindow,
     url: String,
+    zotero_key: Option<String>,
 ) -> Result<tauri::ipc::Response, String> {
     main_window(&window).map_err(|e| e.message)?;
     let address = reqwest::Url::parse(&url).map_err(|_| "Enter a direct HTTPS PDF link.")?;
@@ -826,19 +832,31 @@ async fn download_paper(
     }
     let client = reqwest::Client::builder()
         .https_only(true)
+        .referer(false)
         .timeout(std::time::Duration::from_secs(120))
         .build()
-        .map_err(|e| e.to_string())?;
-    let mut response = client
-        .get(address)
-        .header("Accept", "application/pdf")
+        .map_err(|e| e.without_url().to_string())?;
+    let mut request = client
+        .get(address.clone())
+        .header("Accept", "application/pdf");
+    if let Some(key) = zotero_key {
+        if address.host_str() != Some("api.zotero.org") || address.port().is_some() {
+            return Err("Invalid Zotero file address.".into());
+        }
+        request = request.bearer_auth(key);
+    }
+    let mut response = request
         .send()
         .await
         .and_then(|r| r.error_for_status())
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| e.without_url().to_string())?;
     const LIMIT: usize = 64 * 1024 * 1024;
     let mut bytes = Vec::new();
-    while let Some(chunk) = response.chunk().await.map_err(|e| e.to_string())? {
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(|e| e.without_url().to_string())?
+    {
         if bytes.len() + chunk.len() > LIMIT {
             return Err("The PDF exceeds the reader's 64 MB limit.".into());
         }

@@ -21,6 +21,15 @@ svg.mind-map-area.markmap {
   --markmap-circle-open-bg: var(--bg);
 }
 
+.mind-map-area.pan-locked {
+  cursor: grab;
+}
+.mind-map-area.pan-locked:active {
+  cursor: grabbing;
+}
+.mind-map-area.pan-locked * {
+  pointer-events: none;
+}
 .mind-map-area .mind-node {
   cursor: pointer;
 }
@@ -553,4 +562,11 @@ svg.mind-map-area.markmap[style*='background-color'] {
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+/* Let a drag start on top of a locked card, its handles, or an edge. */
+.canvas-board.pan-locked
+  :is(.react-flow__node, .react-flow__edge, .react-flow__edges, .react-flow__nodesselection),
+.canvas-board.pan-locked :is(.react-flow__node, .react-flow__edge) * {
+  pointer-events: none;
 }

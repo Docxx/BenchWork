@@ -70,7 +70,7 @@ export interface PlatformAdapter {
    * manifest reach this, through ctx.web. Fails with a plain message when
    * offline or when the site answers with an error.
    */
-  downloadPaper(url: string): Promise<Uint8Array>;
+  downloadPaper(url: string, zoteroKey?: string): Promise<Uint8Array>;
   /**
    * Opens a paper's page in a BenchWork browser window, where the person
    * downloads the PDF themselves; resolves with that PDF. Null where the
@@ -257,6 +257,27 @@ export interface SyncReport {
   conflicts: string[];
   skipped: string[];
 }
+export interface SyncActivity {
+  phase:
+    | 'Checking files'
+    | 'Syncing desktop files'
+    | 'Preparing files'
+    | 'Sending changes'
+    | 'Receiving changes'
+    | 'Downloading file'
+    | 'Updating local files'
+    | 'Finishing sync';
+  done: number;
+  total?: number;
+  path?: string;
+  started: number;
+}
+
+export interface DesktopFileProgress {
+  done: number;
+  total: number;
+  path: string;
+}
 export interface NativeSyncAdapter {
   localAddress: () => Promise<string>;
   start: (ip: string, otherSyncStopped: boolean) => Promise<SyncHostStatus>;
@@ -266,7 +287,11 @@ export interface NativeSyncAdapter {
   exportInvitation: (text: string) => Promise<string>;
   readInvitation: (source: string) => Promise<SyncInvitation>;
   join: (invitation: SyncInvitation, name: string) => Promise<SyncConnection>;
-  sync: (connection: SyncConnection, otherSyncStopped: boolean) => Promise<SyncReport>;
+  sync: (
+    connection: SyncConnection,
+    otherSyncStopped: boolean,
+    onProgress?: (progress: DesktopFileProgress) => void,
+  ) => Promise<SyncReport>;
   revoke: () => Promise<void>;
 }
 

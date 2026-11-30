@@ -29,6 +29,7 @@ export function MindMapView({ ctx, path }: { ctx: ModuleContext; path: string | 
   const [problem, setProblem] = useState<string | null>(null);
   const [reads, setReads] = useState(0);
   const [background, setBackground] = useState(() => ctx.appearance.current().mapBackground);
+  const [locked, setLocked] = useState(false);
   const svg = useRef<SVGSVGElement>(null);
 
   useEffect(() => {
@@ -123,6 +124,17 @@ export function MindMapView({ ctx, path }: { ctx: ModuleContext; path: string | 
   return (
     <div className="mind-map">
       <div className="canvas-toolbar">
+        {countNodes(outline) > 0 && (
+          <button
+            type="button"
+            aria-pressed={locked}
+            onClick={() => {
+              setLocked(!locked);
+            }}
+          >
+            {locked ? 'Unlock map' : 'Lock map'}
+          </button>
+        )}
         <button
           type="button"
           onClick={() => {
@@ -155,7 +167,11 @@ export function MindMapView({ ctx, path }: { ctx: ModuleContext; path: string | 
         </p>
       ) : (
         <>
-          <p className="hint">Click a branch to go to it in the page. Click a circle to fold it.</p>
+          <p className="hint">
+            {locked
+              ? 'Map locked. Drag anywhere to pan.'
+              : 'Click a branch to go to it in the page. Click a circle to fold it.'}
+          </p>
           <svg
             ref={svg}
             style={
@@ -172,7 +188,7 @@ export function MindMapView({ ctx, path }: { ctx: ModuleContext; path: string | 
                   }
                 : undefined
             }
-            className="mind-map-area"
+            className={locked ? 'mind-map-area pan-locked' : 'mind-map-area'}
             role="img"
             aria-label="Mind map"
           />

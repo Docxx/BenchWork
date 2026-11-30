@@ -195,7 +195,21 @@ test('a page shows as a mind map, and a branch leads back to its heading', async
 
   const map = page.getByRole('img', { name: 'Mind map' });
   await expect(map).toContainText('Measure climbing after LPS');
-  await map.getByText('Analysis', { exact: true }).click();
+  const branch = map.getByText('Analysis', { exact: true });
+  await page.getByRole('button', { name: 'Lock map' }).click();
+  const box = await branch.boundingBox();
+  if (!box) throw new Error('Missing mind-map branch');
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.click(x, y);
+  await expect(map).toBeVisible();
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 50, y + 20, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(async () => (await branch.boundingBox())?.x ?? 0).toBeGreaterThan(box.x + 20);
+  await page.getByRole('button', { name: 'Unlock map' }).click();
+  await branch.click();
 
   await expect(page.getByRole('textbox', { name: 'Page title' })).toHaveValue('Fly climbing');
   const analysis = page.getByRole('heading', { name: 'Analysis' });
@@ -408,6 +422,32 @@ test('cards can be see-through, and card text is formatted', async ({ page }) =>
     .poll(async () => (await canvas()).items[0])
     .toMatchObject({ text: '**Start here**', format: 'markdown' });
   await expect(board.locator('.react-flow__node[data-id="a"] strong')).toHaveText('Start here');
+});
+
+test('locking the map pans across cards without moving them', async ({ page }) => {
+  await tree(page).getByRole('treeitem', { name: 'Lab' }).click();
+  await tree(page).getByRole('treeitem', { name: 'Board' }).click();
+  await page.getByRole('button', { name: 'Lock map', exact: true }).click();
+  const node = page.locator('.react-flow__node').first();
+  await expect(node).toBeVisible();
+  const position = () => node.evaluate((el) => (el as HTMLElement).style.transform);
+  const viewport = page.locator('.canvas-board .react-flow__viewport');
+  const transform = () => viewport.evaluate((el) => (el as HTMLElement).style.transform);
+  const before = await position();
+  const oldView = await transform();
+  const box = await node.boundingBox();
+  if (!box) throw new Error('Missing card');
+  const x = box.x + box.width / 2,
+    y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 45, y + 30, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(transform).not.toBe(oldView);
+  expect(await position()).toBe(before);
+  await expect(page.getByRole('button', { name: 'Add card', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: 'Unlock map' }).click();
+  await expect(page.getByRole('button', { name: 'Add card', exact: true })).toBeEnabled();
 });
 
 test('bulk sticky notes can be arranged, duplicated and reopened', async ({ page }) => {

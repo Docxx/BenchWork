@@ -476,8 +476,12 @@ export class MemoryAdapter implements PlatformAdapter {
   /** None by default, as on the tablet; tests set one to stand in for the window. */
   browseForPaper: ((url: string) => Promise<Uint8Array>) | null = null;
 
-  async downloadPaper(url: string): Promise<Uint8Array> {
-    const response = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' });
+  async downloadPaper(url: string, zoteroKey?: string): Promise<Uint8Array> {
+    const response = await fetch(url, {
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      ...(zoteroKey ? { headers: { Authorization: 'Bearer ' + zoteroKey } } : {}),
+    });
     if (!response.ok) throw new Error('Could not download this paper.');
     return new Uint8Array(await response.arrayBuffer());
   }

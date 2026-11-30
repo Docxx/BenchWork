@@ -261,7 +261,7 @@ export interface CommandTarget {
 // ---- File handlers ----
 
 export interface ModuleFiles {
-  downloadPaper(url: string): Promise<Uint8Array>;
+  downloadPaper(url: string, zoteroKey?: string): Promise<Uint8Array>;
   /**
    * Opens a paper's page in a BenchWork browser window, where the person
    * downloads the PDF themselves, signed in as in any browser; resolves with
@@ -409,6 +409,12 @@ export interface VaultGraph {
   warnings: string[];
 }
 
+export interface FileReturnView {
+  id: string;
+  label: string;
+  param?: string;
+}
+
 export interface ModuleApp {
   /** Save before navigation or shutdown. Throw to keep the editor open. */
   beforeLeave(save: () => Promise<void>): Disposable;
@@ -418,7 +424,7 @@ export interface ModuleApp {
    * Opens a page in the editor, or another file in its viewer. With
    * `heading`, the editor goes to the first heading with that text.
    */
-  open(path: string, options?: { heading?: string }): Promise<void>;
+  open(path: string, options?: { heading?: string; returnTo?: FileReturnView }): Promise<void>;
   /** Creates a notebook (with `folder` empty) or a section. Returns its path, or null. */
   createFolder(folder: string, title: string): Promise<string | null>;
   /**

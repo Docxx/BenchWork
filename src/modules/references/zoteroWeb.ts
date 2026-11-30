@@ -23,6 +23,13 @@ export interface ZoteroAccount {
   username: string;
 }
 
+export interface ZoteroPdf {
+  key: string;
+  parent: string;
+  filename: string;
+  stamp: string;
+}
+
 /** What BenchWork keeps in the vault, read back by parseLibrary. */
 export interface ZoteroLibraryFile {
   source: 'zotero';
@@ -32,6 +39,7 @@ export interface ZoteroLibraryFile {
   synced: string;
   collections: Collection[];
   items: Record<string, unknown>[];
+  attachments?: ZoteroPdf[];
 }
 
 function url(path: string, key: string, params: Record<string, string> = {}): string {
@@ -220,7 +228,8 @@ export async function syncLibrary(
   now: Date = new Date(),
 ): Promise<ZoteroLibraryFile> {
   const base = previous?.userId === account.userId ? previous : null;
-  const since = base?.version ?? 0;
+  // Older copies excluded attachments. Read all items once while retaining their citation keys.
+  const since = base?.attachments ? base.version : 0;
   const user = `/users/${account.userId}`;
   const params = since ? { since: String(since) } : {};
   const [collectionsRaw, itemsRaw, deletedRaw] = await Promise.all([
@@ -229,12 +238,11 @@ export async function syncLibrary(
       ...params,
       format: 'json',
       include: 'data,csljson',
-      itemType: '-attachment',
+      includeTrashed: '1',
     }),
     since
-      ? get(url(`${user}/deleted`, account.key, { since: String(since) })).then(
-          (t) => record(json(t)),
-          (): Record<string, unknown> => ({}),
+      ? get(url(`${user}/deleted`, account.key, { since: String(since) })).then((t) =>
+          record(json(t)),
         )
       : Promise.resolve({} as Record<string, unknown>),
   ]);
@@ -244,7 +252,7 @@ export async function syncLibrary(
   const goneCollections = gone('collections');
 
   // Collections: the old ones, changed ones replaced, deleted ones dropped.
-  const collections = new Map((base?.collections ?? []).map((c) => [c.key, c]));
+  const collections = new Map((since ? (base?.collections ?? []) : []).map((c) => [c.key, c]));
   for (const raw of collectionsRaw) {
     const data = record(raw['data']);
     const key = str(data['key']) || str(raw['key']);
@@ -260,13 +268,32 @@ export async function syncLibrary(
     const zoteroKey = str(item['zotero-key']);
     if (!zoteroKey) continue;
     previousKeys.set(zoteroKey, str(item['citation-key']));
-    items.set(zoteroKey, item);
+    if (since) items.set(zoteroKey, item);
   }
   const changed = new Set(itemsRaw.map((raw) => str(record(raw['data'])['key'])));
   for (const key of [...changed, ...goneItems]) items.delete(key);
   const chooser = new KeyChooser(previousKeys, fallback);
   for (const item of items.values()) chooser.reserve(str(item['citation-key']));
+  const attachments = new Map((base?.attachments ?? []).map((pdf) => [pdf.key, pdf]));
+  for (const key of [...changed, ...goneItems]) attachments.delete(key);
   for (const raw of itemsRaw) {
+    const data = record(raw['data']);
+    if (
+      data['itemType'] === 'attachment' &&
+      !data['deleted'] &&
+      !goneItems.has(str(data['key'])) &&
+      ['imported_file', 'imported_url'].includes(str(data['linkMode'])) &&
+      str(data['parentItem']) &&
+      (data['contentType'] === 'application/pdf' || /\.pdf$/i.test(str(data['filename'])))
+    ) {
+      const key = str(data['key']);
+      attachments.set(key, {
+        key,
+        parent: str(data['parentItem']),
+        filename: str(data['filename']),
+        stamp: str(data['md5']) || str(data['mtime']) || str(raw['version']),
+      });
+    }
     const item = itemOf(raw, chooser);
     if (item) items.set(str(item['zotero-key']), item);
   }
@@ -284,6 +311,7 @@ export async function syncLibrary(
     synced: now.toISOString(),
     collections: [...collections.values()].sort((a, b) => a.name.localeCompare(b.name)),
     items: [...items.values()],
+    attachments: [...attachments.values()],
   };
 }
 
@@ -300,6 +328,19 @@ export function readLibraryFile(text: string | null): ZoteroLibraryFile | null {
       synced: str(data['synced']),
       collections: parseLibrary(text).collections,
       items: data['items'].map(record),
+      ...(Array.isArray(data['attachments'])
+        ? {
+            attachments: data['attachments']
+              .map(record)
+              .map((row) => ({
+                key: str(row['key']),
+                parent: str(row['parent']),
+                filename: str(row['filename']),
+                stamp: str(row['stamp']),
+              }))
+              .filter((a) => a.key && a.parent),
+          }
+        : {}),
     };
   } catch {
     return null;

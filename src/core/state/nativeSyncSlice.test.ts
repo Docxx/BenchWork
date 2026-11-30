@@ -61,7 +61,8 @@ it('stores pairing outside the vault, syncs and waits for a pending transfer bef
   expect(state().desktopSync.report?.downloaded).toBe(2);
   expect(JSON.stringify(platform.snapshot())).not.toContain(connection.token);
   let release: (() => void) | undefined;
-  vi.mocked(native.sync).mockImplementationOnce(async () => {
+  vi.mocked(native.sync).mockImplementationOnce(async (_connection, _confirmed, progress) => {
+    progress?.({ done: 3, total: 5, path: 'Papers/attached.pdf' });
     await new Promise<void>((resolve) => {
       release = resolve;
     });
@@ -70,6 +71,11 @@ it('stores pairing outside the vault, syncs and waits for a pending transfer bef
   const pending = state().syncDesktopNow();
   await vi.waitFor(() => {
     expect(release).toBeDefined();
+  });
+  expect(state().desktopSync.activity).toMatchObject({
+    done: 3,
+    total: 5,
+    path: 'Papers/attached.pdf',
   });
   const switching = state().switchToVault('C:/Other');
   await Promise.resolve();

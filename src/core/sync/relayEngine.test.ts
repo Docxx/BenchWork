@@ -218,7 +218,9 @@ it('reassembles multi-part updates, verifies multi-chunk attachments and safely 
   const eb = await RelayEngine.open(b.platform, connection(key, false), true);
   const originalRequest = a.relay.request;
   let dropped = false;
+  let ownBlobReads = 0;
   a.relay.request = async (endpoint, cert, body) => {
+    if ((JSON.parse(body) as { action: string }).action === 'get') ownBlobReads++;
     const result = await originalRequest(endpoint, cert, body);
     if (!dropped && (JSON.parse(body) as { action: string }).action === 'append') {
       dropped = true;
@@ -231,6 +233,7 @@ it('reassembles multi-part updates, verifies multi-chunk attachments and safely 
   ea = await RelayEngine.open(a.platform, connection(key, true));
   await ea.sync();
   await eb.sync();
+  expect(ownBlobReads).toBe(0);
   expect(server.blobs.size).toBe(3);
   expect(server.events.length).toBeGreaterThan(1);
   expect(new Set(server.events.map((e) => e.id)).size).toBe(server.events.length);

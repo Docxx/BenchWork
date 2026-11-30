@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createContributions } from '@core/modules/contributions';
 import { validateManifest } from '@core/modules/manifest';
 import { ModuleRegistry, type ModuleSource } from '@core/modules/registry';
@@ -611,6 +611,10 @@ describe('References module', () => {
         { key: 'TH', version: 2, data: { key: 'TH', name: 'Thesis', parentCollection: false } },
       ]),
     );
+    const download = vi
+      .spyOn(platform, 'downloadPaper')
+      .mockResolvedValue(new TextEncoder().encode('%PDF-1.7 attached paper'));
+    platform.serveWeb(api + '/users/42/deleted', JSON.stringify({ items: [], collections: [] }));
     const article = (key: string, title: string, family: string, year: number, extra = {}) => ({
       key,
       version: 2,
@@ -625,6 +629,19 @@ describe('References module', () => {
           collections: ['TH'],
         }),
         article('Z2', 'A new book', 'Okafor', 2026),
+        {
+          key: 'PDF1',
+          version: 2,
+          data: {
+            key: 'PDF1',
+            itemType: 'attachment',
+            parentItem: 'Z1',
+            filename: 'Tau.pdf',
+            linkMode: 'imported_file',
+            contentType: 'application/pdf',
+            md5: 'receipt',
+          },
+        },
       ]),
     );
     render(
@@ -641,6 +658,16 @@ describe('References module', () => {
     expect(screen.getByText(/Connected as ray/)).toBeDefined();
     expect(screen.getByText('references/zotero-library.json')).toBeDefined();
 
+    await waitFor(() => {
+      expect(screen.getByText('1 PDF imported from Zotero.')).toBeDefined();
+    });
+    expect(download).toHaveBeenCalledWith(api + '/users/42/items/PDF1/file', key);
+    expect(await platform.exists('Papers/Tau.pdf')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Sync now' }));
+    await waitFor(() => {
+      expect(screen.getByText('Attached PDFs are up to date.')).toBeDefined();
+    });
+    expect(download).toHaveBeenCalledTimes(1);
     const files = platform.snapshot();
     const copy = JSON.parse(files['references/zotero-library.json'] ?? '{}') as {
       items: { 'citation-key': string }[];

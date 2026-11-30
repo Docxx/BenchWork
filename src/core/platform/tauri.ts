@@ -1,9 +1,10 @@
-import { convertFileSrc, invoke } from '@tauri-apps/api/core';
+import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { open } from '@tauri-apps/plugin-dialog';
 import { PlatformError } from './errors';
 import type {
+  DesktopFileProgress,
   NativeSyncAdapter,
   SyncConnection,
   SyncHostStatus,
@@ -322,8 +323,15 @@ export class TauriAdapter implements PlatformAdapter {
     },
     join: (invitation, name) =>
       call<SyncConnection>('native_sync_join', () => ({ invitation, name })),
-    sync: (connection, otherSyncStopped) =>
-      call<SyncReport>('native_sync_run', () => ({ connection, otherSyncStopped })),
+    sync: (connection, otherSyncStopped, onProgress) => {
+      const progress = new Channel<DesktopFileProgress>();
+      if (onProgress) progress.onmessage = onProgress;
+      return call<SyncReport>('native_sync_run', () => ({
+        connection,
+        otherSyncStopped,
+        progress,
+      }));
+    },
     revoke: async () => {
       await call('native_sync_revoke');
     },
@@ -427,8 +435,8 @@ export class TauriAdapter implements PlatformAdapter {
     if (result.error) throw new Error(result.error);
   }
 
-  async downloadPaper(url: string): Promise<Uint8Array> {
-    return new Uint8Array(await call<ArrayBuffer>('download_paper', () => ({ url })));
+  async downloadPaper(url: string, zoteroKey?: string): Promise<Uint8Array> {
+    return new Uint8Array(await call<ArrayBuffer>('download_paper', () => ({ url, zoteroKey })));
   }
 
   readonly browseForPaper =

@@ -1,3 +1,4 @@
+import type { FileReturnView } from '../api';
 import {
   checkLinkedFile,
   readLinkRecord,
@@ -29,6 +30,7 @@ export interface FilesSlice {
   saveEditors: () => Promise<boolean>;
   /** A file that is not a page, open in its viewer in the main area. */
   openFile: string | null;
+  fileReturnView: FileReturnView | null;
   /** A module's full-page view, open in the main area instead of a page or file. */
   moduleView: OpenModuleView | null;
   /** Opens a module's view, saving and closing the open page first. */
@@ -40,7 +42,7 @@ export interface FilesSlice {
    * Opens a page in the editor, or any other file in its viewer. With
    * `heading`, the editor goes to the first heading with that text.
    */
-  openPath: (path: string, heading?: string) => Promise<void>;
+  openPath: (path: string, heading?: string, returnTo?: FileReturnView) => Promise<void>;
   /** A heading the editor should go to once the page it is in opens. */
   revealHeading: string | null;
   clearRevealHeading: () => void;
@@ -83,7 +85,7 @@ export function createFilesSlice(ctx: StoreContext): FilesSlice {
       stopWatching = null;
     },
     closed: () => {
-      set({ openFile: null, moduleView: null });
+      set({ openFile: null, moduleView: null, fileReturnView: null });
     },
   });
 
@@ -107,6 +109,7 @@ export function createFilesSlice(ctx: StoreContext): FilesSlice {
     },
     openFile: null,
     moduleView: null,
+    fileReturnView: null,
     fileVersion: 0,
     revealHeading: null,
 
@@ -121,7 +124,7 @@ export function createFilesSlice(ctx: StoreContext): FilesSlice {
       set({ moduleView: null });
     },
 
-    openPath: async (path, heading) => {
+    openPath: async (path, heading, returnTo) => {
       if (get().status.kind !== 'open') return;
       if (!(await get().saveEditors())) return;
       await get().showView('files');
@@ -135,7 +138,12 @@ export function createFilesSlice(ctx: StoreContext): FilesSlice {
         return;
       }
       if (!(await get().closePage())) return;
-      set({ openFile: path, pageNotice: null, revealHeading: heading ?? null });
+      set({
+        openFile: path,
+        fileReturnView: returnTo ?? null,
+        pageNotice: null,
+        revealHeading: heading ?? null,
+      });
       get().selectEntry(path);
     },
 
@@ -149,7 +157,7 @@ export function createFilesSlice(ctx: StoreContext): FilesSlice {
 
     closeFile: async () => {
       if (!(await get().saveEditors())) return false;
-      set({ openFile: null });
+      set({ openFile: null, fileReturnView: null });
       return true;
     },
 

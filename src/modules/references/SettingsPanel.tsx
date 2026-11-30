@@ -70,9 +70,8 @@ export function ReferencesSettings({
       ) : (
         <>
           <p className="hint">
-            Brings in your collections, tags and new papers. In Zotero, turn on sync, then make a
-            key with library read access and paste it here. Each device keeps its own key; a device
-            without one still sees the library another device fetched.
+            Sync brings in your references, collections, tags and PDFs uploaded to Zotero Storage.
+            Paste a Zotero key with library read access below. Each device keeps its own key.
           </p>
           <form
             className="actions"
@@ -109,6 +108,7 @@ export function ReferencesSettings({
           </form>
         </>
       )}
+      {account.pdfStatus && <p role="status">{account.pdfStatus}</p>}
       {account.error && <p role="alert">{account.error}</p>}
       <h3>Library file</h3>
       <p>

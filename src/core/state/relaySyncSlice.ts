@@ -1,3 +1,4 @@
+import type { SyncActivity } from '../platform/types';
 import { CardStore } from '../sync/cards';
 import {
   RelayClient,
@@ -28,6 +29,7 @@ export interface RelaySyncSlice {
     message: string;
     /** What a running sync is doing, such as files read and pieces sent. */
     progress: string;
+    activity: SyncActivity | null;
   };
   confirmRelaySync: (value: boolean) => void;
   createCloudSync: (setup: string, name: string) => Promise<void>;
@@ -77,6 +79,7 @@ export function createRelaySyncSlice(ctx: StoreContext): RelaySyncSlice {
     endpoint: '',
     message: '',
     progress: '',
+    activity: null,
   });
   const patch = (value: Partial<RelaySyncSlice['relaySync']>) => {
     set((s) => ({ relaySync: { ...s.relaySync, ...value } }));
@@ -108,7 +111,7 @@ export function createRelaySyncSlice(ctx: StoreContext): RelaySyncSlice {
       })
       .finally(() => {
         active = null;
-        patch({ busy: false, progress: '' });
+        patch({ busy: false, progress: '', activity: null });
         schedule(Math.min(60000, 3000 * 2 ** Math.min(failures, 5)));
       });
     await active;
@@ -150,7 +153,7 @@ export function createRelaySyncSlice(ctx: StoreContext): RelaySyncSlice {
     });
     const next = await RelayEngine.open(platform, value, initialise, rebuild);
     next.onProgress = (progress) => {
-      patch({ progress: describeProgress(progress) });
+      patch({ progress: describeProgress(progress), activity: progress.activity ?? null });
     };
     next.beforeProject = async () => {
       await get().savePageNow();

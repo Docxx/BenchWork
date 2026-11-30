@@ -556,7 +556,7 @@ export function createModuleContext(
           return browse(address.href);
         };
       },
-      downloadPaper: async (url) => {
+      downloadPaper: async (url, zoteroKey) => {
         const address = new URL(url);
         if (
           id !== 'references' ||
@@ -565,7 +565,9 @@ export function createModuleContext(
           address.password
         )
           throw new Error('Enter a direct HTTPS link to a PDF.');
-        return deps.platform.downloadPaper(address.href);
+        if (zoteroKey && address.origin !== 'https://api.zotero.org')
+          throw new Error('Invalid Zotero file address.');
+        return deps.platform.downloadPaper(address.href, zoteroKey);
       },
       importFile: (source, folder) => {
         if (!deps.platform.materials)

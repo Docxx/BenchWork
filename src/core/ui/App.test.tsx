@@ -20,6 +20,36 @@ async function renderApp(platform: MemoryAdapter) {
 const GUIDED = { appSettings: { guided: true } };
 
 describe('App', () => {
+  it('shows progress for a longer sync and clears the box when the transfer ends', async () => {
+    const store = await renderApp(new MemoryAdapter(GUIDED));
+    vi.useFakeTimers();
+    try {
+      const activity = {
+        phase: 'Sending changes' as const,
+        started: Date.now() - 4000,
+        done: 4,
+        total: 8,
+      };
+      act(() => {
+        store.setState((s) => ({ relaySync: { ...s.relaySync, activity } }));
+      });
+      expect(screen.queryByRole('progressbar')).toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(1100);
+      });
+      expect(
+        screen.getByRole('progressbar', { name: 'Sending changes' }).getAttribute('value'),
+      ).toBe('4');
+      expect(screen.getByText(/left in this upload batch/)).toBeDefined();
+      act(() => {
+        store.setState((s) => ({ relaySync: { ...s.relaySync, activity: null } }));
+      });
+      expect(screen.queryByRole('progressbar')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('shows the vault picker when no vault is open', async () => {
     await renderApp(new MemoryAdapter(GUIDED));
     expect(screen.getByRole('heading', { name: 'BenchWork' })).toBeDefined();

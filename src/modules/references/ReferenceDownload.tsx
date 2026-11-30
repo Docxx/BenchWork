@@ -24,13 +24,18 @@ export function referenceFilename(ref: Reference) {
 }
 
 let pending = Promise.resolve();
-export async function saveReferencePdf(ctx: ModuleContext, ref: Reference, bytes: Uint8Array) {
+export async function saveReferencePdf(
+  ctx: ModuleContext,
+  ref: Reference,
+  bytes: Uint8Array,
+  filename = referenceFilename(ref),
+) {
   const settings = parsePdfLibrary(await ctx.storage.read('reading-library.json'));
   const path = await filePaper(
     ctx,
     settings.folder ?? 'Papers',
     settings.recursive,
-    referenceFilename(ref),
+    filename,
     bytes,
   );
   const update = pending.then(async () => {

@@ -173,6 +173,48 @@ describe('syncing a Zotero library', () => {
     ]);
   });
 
+  it('discovers stored PDFs on an existing library, then follows attachment changes and deletions', async () => {
+    const legacy = {
+      source: 'zotero' as const,
+      userId: '42',
+      version: 5,
+      synced: '',
+      collections: [],
+      items: [{ 'zotero-key': 'A', 'citation-key': 'my-citation' }],
+    };
+    const pdf = (key: string, stamp: string, linkMode = 'imported_file') =>
+      item(key, 6, {
+        itemType: 'attachment',
+        parentItem: 'A',
+        linkMode,
+        filename: key + '.pdf',
+        md5: stamp,
+      });
+    const initial = server({
+      '/users/42/collections': () => [],
+      '/users/42/items': () => [
+        item('A', 5, { title: 'Old reference' }),
+        pdf('P', 'v1'),
+        pdf('Q', 'v1'),
+        pdf('L', 'v1', 'linked_file'),
+      ],
+    });
+    const full = await syncLibrary(initial.get, account, legacy, []);
+    expect(initial.asked.every((address) => !address.includes('since='))).toBe(true);
+    expect(full.items[0]?.['citation-key']).toBe('my-citation');
+    expect(full.attachments?.map((a) => a.key)).toEqual(['P', 'Q']);
+    const next = server({
+      '/users/42/collections': () => [],
+      '/users/42/items': () => [pdf('Q', 'v2')],
+      '/users/42/deleted': () => ({ items: ['P'] }),
+    });
+    const updated = await syncLibrary(next.get, account, readLibraryFile(JSON.stringify(full)), []);
+    expect(next.asked.every((address) => address.includes('since=6'))).toBe(true);
+    expect(updated.attachments).toEqual([
+      { key: 'Q', filename: 'Q.pdf', parent: 'A', stamp: 'v2' },
+    ]);
+  });
+
   it('starts again from scratch for another account’s copy', async () => {
     const { asked, get } = server({
       '/users/42/collections': () => [],

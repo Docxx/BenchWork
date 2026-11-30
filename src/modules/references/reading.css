@@ -170,6 +170,24 @@
   gap: 2px;
   font-size: 0.9rem;
 }
+.zl-tags {
+  max-height: min(16rem, 30vh);
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.zl-side,
+.zl-tags > div {
+  min-width: 0;
+}
+.zl-side .zl-nav-item span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.zl-table.zl-wrap-titles .zl-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .zl-group {
   margin: 0.9rem 0 0.2rem;
   font-size: 0.75rem;
@@ -289,6 +307,18 @@
 .zl-table .zl-files {
   width: 5.5rem;
 }
+@container (max-width: 32rem) {
+  .zl-table th:nth-child(2) {
+    width: 19%;
+  }
+  .zl-table th:nth-child(3) {
+    width: 3rem;
+  }
+  .zl-table th.zl-files {
+    width: 3rem;
+  }
+}
+
 .zl-table tbody tr {
   cursor: pointer;
 }
