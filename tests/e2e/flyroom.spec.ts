@@ -300,6 +300,7 @@ test('sets up crosses when a line step is complete, labels them, and a label ope
   await expect(
     page.locator('.fly-view').getByRole('region', { name: /^Cross G1 Reporter vial/ }),
   ).toBeVisible();
+  await expect(page.getByRole('figure', { name: 'Cross dates' })).toContainText('Set up 1 Dec');
 });
 
 test('a scanned label link opens its stock', async ({ page }) => {

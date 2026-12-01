@@ -8,6 +8,7 @@ import { dueSteps, nearestTemperature, steps, TEMPERATURES } from './schedule';
 import { dayLabel, nextFlip } from './StocksTab';
 import { today, useFly, type FlyStore } from './store';
 import { makeCrossLabels } from './crossLabel';
+import { CrossDates } from './CrossDates';
 
 const ACTIVE = new Set(['Planned', 'Set up', 'Collecting']);
 
@@ -173,31 +174,34 @@ function CrossEditor({
       {timetable.length === 0 ? (
         <p className="hint">Add the set-up date to see the timetable.</p>
       ) : (
-        <ol className="fly-timeline" aria-label="Timetable">
-          {timetable.map((s) => {
-            const done = cross.done.includes(s.id);
-            const late = !done && s.date <= day;
-            return (
-              <li key={s.id} className={done ? 'done' : late ? 'due' : ''}>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={done}
-                    onChange={(e) => {
-                      tick(s.id, e.target.checked);
-                    }}
-                  />
-                  <span className="fly-step-date">
-                    {dayLabel(s.date)}
-                    {s.until !== undefined && ` to ${dayLabel(s.until)}`}
-                  </span>
-                  <span>{s.title}</span>
-                </label>
-                {s.hint !== undefined && <span className="hint">{s.hint}</span>}
-              </li>
-            );
-          })}
-        </ol>
+        <>
+          <CrossDates setUp={cross.setUp} timetable={timetable} done={cross.done} today={day} />
+          <ol className="fly-timeline" aria-label="Timetable">
+            {timetable.map((s) => {
+              const done = cross.done.includes(s.id);
+              const late = !done && s.date <= day;
+              return (
+                <li key={s.id} className={done ? 'done' : late ? 'due' : ''}>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={done}
+                      onChange={(e) => {
+                        tick(s.id, e.target.checked);
+                      }}
+                    />
+                    <span className="fly-step-date">
+                      {dayLabel(s.date)}
+                      {s.until !== undefined && ` to ${dayLabel(s.until)}`}
+                    </span>
+                    <span>{s.title}</span>
+                  </label>
+                  {s.hint !== undefined && <span className="hint">{s.hint}</span>}
+                </li>
+              );
+            })}
+          </ol>
+        </>
       )}
       {(parent !== undefined || children.length > 0) && (
         <p className="fly-family">
