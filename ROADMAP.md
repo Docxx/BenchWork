@@ -64,6 +64,9 @@ architecture is in [SPEC.md](SPEC.md) and feature guides are in `docs/`.
 
 - [ ] Stocks imported from the Drosophila Lab Manager export
 - [ ] Checked on the PC and the tablet
+- [x] Transgenic line guide: timeline with today, the step on hand with its cross and counts, other steps folded
+- [x] Line plan and progress exported as a PDF for meetings
+- [ ] Line guide and PDF checked with the real plans on the PC
 
 ## Tweaks, 13 Nov 2026 (0.17.0)
 

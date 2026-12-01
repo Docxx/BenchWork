@@ -2,14 +2,17 @@ import { AssistantActions, type ModuleContext } from '@core/api';
 import { useState } from 'react';
 import {
   cleanCopy,
+  LINE_FOLDER,
   GROUPS,
   newStep,
   scheduleLine,
   type Collection,
   type LinePlan,
   type LineStep,
+  type SavedLine,
 } from './lines';
 import { LineGuide } from './LineGuide';
+import { linePlanPdf } from './linePdf';
 import { today, useFly, type FlyStore } from './store';
 
 function StepEditor({
@@ -173,6 +176,28 @@ export function LinesTab({ ctx, store }: { ctx: ModuleContext; store: FlyStore }
       edit(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save this line plan. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  /** Saves the plan and its progress as a PDF beside the plans, and opens it. */
+  async function exportPdf(line: SavedLine) {
+    setBusy(true);
+    setError('');
+    try {
+      const day = today();
+      const bytes = await linePlanPdf(line, stocks, settings.markers, day);
+      const folder = `${LINE_FOLDER}/Reports`;
+      await ctx.vault.ensureDir(folder);
+      const name = await ctx.vault.freeName(
+        folder,
+        `${(line.name || 'Line plan').replace(/[\\/:*?"<>|]/g, ' ').trim()} ${day}`,
+        '.pdf',
+      );
+      await ctx.vault.writeBytes(`${folder}/${name}`, bytes);
+      await ctx.app.open(`${folder}/${name}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not make the PDF. Try again.');
     } finally {
       setBusy(false);
     }
@@ -377,6 +402,11 @@ export function LinesTab({ ctx, store }: { ctx: ModuleContext; store: FlyStore }
                 }}
               >
                 Edit plan
+              </button>
+            )}
+            {plan && (
+              <button disabled={busy} onClick={() => void exportPdf(plan)}>
+                Export PDF
               </button>
             )}
           </div>

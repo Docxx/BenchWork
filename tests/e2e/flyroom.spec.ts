@@ -141,6 +141,18 @@ test('runs a sequential line plan, carries a shortfall and reuses a clean templa
   const now = page.getByRole('region', { name: 'Current step' });
   await expect(now).toContainText('Step 1 · First collection');
   await expect(now).toContainText('5 virgin females from Vial A');
+  await page.getByRole('button', { name: 'Export PDF' }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        Object.keys(window.__benchworkMemory?.snapshot() ?? {}).find((p) =>
+          p.startsWith('Fly room/Transgenic lines/Reports/Test line '),
+        ),
+      ),
+    )
+    .toMatch(/\.pdf$/);
+  await page.getByRole('button', { name: 'Fly room', exact: true }).first().click();
+  await page.getByRole('tab', { name: 'Transgenic lines' }).click();
   await page.getByLabel('Actual collected').fill('3');
   await page.getByRole('button', { name: 'Save counts' }).click();
   await expect
