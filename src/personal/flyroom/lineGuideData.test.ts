@@ -108,9 +108,9 @@ describe('the transgenic line guide', () => {
       ['G3', 'later'],
     ]);
     expect(t.start).toBe('2026-11-24');
-    expect(t.end).toBe('2027-01-01');
+    expect(t.end).toBe('2026-12-25');
     expect(must(t.steps[0]).left).toBe(0);
-    expect(t.today).toBeCloseTo(7 / 38);
+    expect(t.today).toBeCloseTo(7 / 31);
     expect(timeline(PLAN, '2027-03-01').today).toBeNull();
   });
 });

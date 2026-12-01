@@ -18,6 +18,13 @@ function longDate(iso: string): string {
   });
 }
 
+/** `1 Dec`, from `2026-12-01`. */
+function shortDay(iso: string): string {
+  return /^\d{4}-\d{2}-\d{2}$/.test(iso)
+    ? new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+    : iso;
+}
+
 /** A genotype on one line, without the wild-type chromosomes at the end. */
 export function genotypeLine(genotype: Genotype): string {
   return formatGenotype(genotype).replace(/(\s;\s\+)+$/, '');
@@ -174,8 +181,11 @@ export async function linePlanPdf(
       return;
     }
     for (const c of step.collections) {
+      const batches = (c.batches ?? [])
+        .map((b) => `${shortDay(b.date)}: ${String(b.count)}`)
+        .join(', ');
       const collected = c.actual
-        ? `collected ${c.actual} of ${c.count}${
+        ? `collected ${c.actual} (guide ${c.count})${batches ? `: ${batches}` : ''}${
             step.done && Number(c.actual) < Number(c.count)
               ? c.resolution === 'carry'
                 ? ', rest carried'
@@ -185,7 +195,7 @@ export async function linePlanPdf(
               : ''
           }`
         : current
-          ? 'collected ____ of ' + c.count
+          ? `collected ____ (guide ${c.count})`
           : '';
       write(
         `${c.count} ${c.group.toLowerCase()} from ${c.source}${c.reason ? ` · ${c.reason}` : ''}${

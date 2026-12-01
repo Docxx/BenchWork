@@ -75,6 +75,14 @@ describe('crosses from a completed line step', () => {
     expect(String(g2[0]?.data['motherGenotype'])).toContain('DptA-mCherry');
   });
 
+  it('numbers more vials on from those already set up for the step', () => {
+    const first = crossesForStep(PLAN, 0, SETUP, STOCKS, DEFAULT_MARKERS, []).map((c) =>
+      readCross(`Fly room/Crosses/${c.name}.flycross.yaml`, c.data),
+    );
+    const more = crossesForStep(PLAN, 0, { ...SETUP, vials: 1 }, STOCKS, DEFAULT_MARKERS, first);
+    expect(more[0]?.name).toBe('G1 Double reporter vial 3');
+  });
+
   it('makes nothing for a step with no cross', () => {
     const plan = { ...PLAN, steps: [{ ...PLAN.steps[0], collections: [] }] } as SavedLine;
     expect(crossesForStep(plan, 0, SETUP, STOCKS, DEFAULT_MARKERS, [])).toEqual([]);

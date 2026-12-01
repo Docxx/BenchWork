@@ -66,8 +66,9 @@ describe('a line plan as a PDF', () => {
       'step 2 of 2',
       'Step 2 · G2 · F1 sib-cross',
       'Next up',
-      'collected 18 of 20, rest carried',
-      'collected ____ of 20',
+      'collected 18 \\(guide 20\\)',
+      'rest carried',
+      'collected ____ \\(guide 20\\)',
       'Drs-GFP ; Dif[1] cn bw',
       'today',
     ])

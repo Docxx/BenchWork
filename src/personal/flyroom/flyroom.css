@@ -837,41 +837,35 @@ button.fly-tag-filter[aria-pressed='true'] {
 .fly-guide-cross-offspring li {
   border-style: dashed;
 }
-/* The counts for the step on hand: one row per collection, the box beside it. */
-.fly-now .fly-line-form {
+/* What was collected for a step: one block per collection, batches under it. */
+.fly-progress {
   border: 0;
   padding: 0;
   margin: 0;
 }
-.fly-now .fly-line-collection {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1rem;
+.fly-progress .fly-line-collection {
+  display: block;
   border: 0;
   border-top: 1px solid var(--border);
   border-radius: 0;
   margin: 0;
-  padding: 0.5rem 0;
+  padding: 0.6rem 0;
+  text-align: left;
 }
-.fly-now .fly-line-collection legend {
+.fly-progress .fly-line-collection legend {
   float: left;
-  flex: 1 1 16rem;
+  width: 100%;
   padding: 0;
+  margin-bottom: 0.25rem;
 }
-.fly-now .fly-line-collection legend small {
+.fly-progress .fly-line-collection legend small {
   color: var(--muted);
 }
-.fly-now .fly-line-collection .fly-fields {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-.fly-now .fly-line-collection .fly-field {
+.fly-progress .fly-field {
   font-size: 0.85em;
   color: var(--muted);
 }
-.fly-now .fly-line-collection input[type='number'] {
+.fly-progress input[type='number'] {
   width: 6rem;
 }
 .fly-collect {
@@ -912,4 +906,42 @@ button.fly-tag-filter[aria-pressed='true'] {
 }
 .fly-folded summary small {
   color: var(--muted);
+}
+
+/* Batches collected for a line step, each on its own day. */
+.fly-collected {
+  clear: both;
+  margin: 0.2rem 0;
+  color: var(--muted);
+  font-size: 0.9em;
+}
+.fly-batches {
+  list-style: none;
+  margin: 0.25rem 0;
+  padding: 0;
+  display: grid;
+  gap: 0.3rem;
+  width: 100%;
+}
+.fly-batches li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.fly-batches input[type='number'] {
+  width: 5rem;
+}
+.fly-batch-crosses {
+  flex: 1;
+  min-width: 8rem;
+  color: var(--muted);
+  font-size: 0.85em;
+}
+.fly-batches .fly-setup {
+  flex-basis: 100%;
+}
+.fly-add-batch,
+.fly-step-dates {
+  align-items: flex-end;
 }

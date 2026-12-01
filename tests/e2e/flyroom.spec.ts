@@ -153,35 +153,49 @@ test('runs a sequential line plan, carries a shortfall and reuses a clean templa
     .toMatch(/\.pdf$/);
   await page.getByRole('button', { name: 'Fly room', exact: true }).first().click();
   await page.getByRole('tab', { name: 'Transgenic lines' }).click();
-  await page.getByLabel('Actual collected').fill('3');
-  await page.getByRole('button', { name: 'Save counts' }).click();
+  // Three flies collected on a past day, in one batch: short of the guide of 5.
+  await now.getByLabel('Collected on').fill('2020-01-02');
+  await now.getByLabel('Number', { exact: true }).fill('3');
+  await now.getByRole('button', { name: 'Add batch' }).click();
+  await expect(now).toContainText('Collected 3 · guide 5');
   await expect
     .poll(() => file(page, 'Fly room/Transgenic lines/Test line.flyline.yaml'))
-    .toContain('actual:');
-  await page.getByLabel('Shortfall of 2').selectOption('carry');
-  await page.getByRole('button', { name: 'Mark step complete' }).click();
+    .toContain('batches:');
+  await now.getByLabel('Carry the remaining 2 to the next step').check();
+  await now.getByLabel('Done on').fill('2020-01-05');
+  await now.getByRole('button', { name: 'Mark step complete' }).click();
   await expect(queue).toContainText('Review');
   await expect(queue).not.toContainText('2020-01-01');
-  await page.getByLabel('Actual collected (target 2)').fill('1');
-  await page.getByLabel('Shortfall of 1').selectOption('note');
-  await page.getByLabel('Shortfall note').fill('Reviewed available flies');
-  await page.getByRole('button', { name: 'Mark step complete' }).click();
+  await expect(now).toContainText('Step 2 · Review');
+  await now.getByLabel('Number', { exact: true }).fill('1');
+  await now.getByRole('button', { name: 'Add batch' }).click();
+  await expect(now).toContainText('Collected 1 · guide 2');
+  await now.getByLabel('Note').fill('Reviewed available flies');
+  await now.getByRole('button', { name: 'Mark step complete' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Plan complete' })).toBeVisible();
   await expect(queue).toContainText('No pending line steps');
   await expect(page.getByRole('list', { name: 'Line timeline' })).toContainText('Review');
   await expect(page.getByRole('region', { name: 'Current step' })).toHaveCount(0);
+  const saved = () => file(page, 'Fly room/Transgenic lines/Test line.flyline.yaml');
+  await expect.poll(saved).toContain('Reviewed available flies');
+  expect(await saved()).toContain('completedOn: 2020-01-05');
+
+  // A finished step's dates can still change, and the plan follows.
+  const first = page.locator('details', { hasText: 'Step 1 · First collection' });
+  await first.locator('summary').click();
+  await expect(first).toContainText('Collected 3 · guide 5');
+  await first.getByLabel('Done on').fill('2020-01-03');
+  await expect.poll(saved).toContain('completedOn: 2020-01-03');
   const review = page.locator('details', { hasText: 'Step 2 · Review' });
   await review.locator('summary').click();
-  await expect(review).toContainText('Complete');
-  await expect(review).toContainText('1 of 2');
-  await expect(review).toContainText('Reviewed available flies');
+  await expect(review).toContainText('Collected 1 · guide 2');
   await page.getByRole('button', { name: 'Save as reusable template' }).click();
   await page.getByRole('button', { name: 'Save template' }).click();
   await page.getByRole('button', { name: 'Start plan from template' }).click();
   await page.getByLabel('Line name').fill('Second line');
   await page.getByRole('button', { name: 'Save plan', exact: true }).click();
   await expect(queue).toContainText('Second line');
-  await expect(page.getByLabel('Actual collected (target 5)')).toHaveValue('');
+  await expect(now).toContainText('Collected 0 · guide 5');
 });
 
 test('sets up crosses when a line step is complete, labels them, and a label opens its cross', async ({
@@ -220,9 +234,13 @@ test('sets up crosses when a line step is complete, labels them, and a label ope
   });
   await page.getByRole('button', { name: 'Fly room', exact: true }).first().click();
   await page.getByRole('tab', { name: 'Transgenic lines' }).click();
-  await page.getByLabel('Actual collected (target 20)').fill('20');
-  await page.getByLabel('Actual collected (target 12)').fill('12');
-  await page.getByRole('button', { name: 'Mark step complete' }).click();
+  const now = page.getByRole('region', { name: 'Current step' });
+  await now.getByLabel('Collected on').first().fill('2026-12-01');
+  await now.getByLabel('Number', { exact: true }).first().fill('20');
+  await now.getByRole('button', { name: 'Add batch' }).first().click();
+  await expect(now).toContainText('Collected 20 · guide 20');
+  await now.getByLabel('Done on').fill('2026-12-01');
+  await now.getByRole('button', { name: 'Mark step complete' }).click();
 
   const setup = page.getByRole('region', { name: 'Set up crosses' });
   await expect(setup).toContainText('♀ BL 36559 × ♂ BL 55706');
@@ -248,12 +266,23 @@ test('sets up crosses when a line step is complete, labels them, and a label ope
   expect(first).toContain('temperature: 18');
   expect(first).toContain('lineStep: g1');
 
-  await setup.getByRole('button', { name: 'Make labels' }).click();
+  await setup.getByRole('button', { name: 'Done' }).click();
+
+  // More vials from the day's batch, numbered on from those already made.
+  const g1 = page.locator('details', { hasText: 'Step 1 · G1' });
+  await g1.locator('summary').click();
+  await g1.getByRole('button', { name: 'Set up crosses' }).first().click();
+  const batch = g1.getByRole('region', { name: 'Set up crosses' });
+  await expect(batch).toContainText('from the 1 Dec batch');
+  await batch.getByRole('button', { name: 'Create crosses' }).click();
+  await expect(batch.getByRole('status')).toHaveText('1 cross added to the Crosses page.');
+  await expect(g1).toContainText('Crosses: vial 3');
+  await batch.getByRole('button', { name: 'Make labels' }).click();
   const prompt = page.getByRole('dialog', { name: 'Your initials' });
   await prompt.getByLabel('Initials for labels').fill('RP');
   await prompt.getByLabel('Initials for labels').press('Enter');
   await expect(page.getByLabel('Template name', { exact: true })).toHaveValue(
-    'Cross labels, 2 vials',
+    'G1 Reporter vial 3 label',
   );
   const label = await page.evaluate(
     () =>
@@ -261,7 +290,7 @@ test('sets up crosses when a line step is complete, labels them, and a label ope
         p.endsWith('.label.json'),
       )?.[1] ?? '',
   );
-  expect(label).toContain('"date": "1 Dec 2026 · 18 °C"');
+  expect(label).toContain('"date": "1 Dec 2026 · 25 °C"');
   const code = /benchwork:\/\/c\/([0-9A-Z]{8})/.exec(label)?.[1] ?? '';
   expect(code).toMatch(/^[0-9A-Z]{8}$/);
 

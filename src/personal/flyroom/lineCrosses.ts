@@ -67,8 +67,10 @@ export function crossesForStep(
 
   const vials = Math.max(1, Math.min(50, Math.floor(setup.vials)));
   const base = `${stepLabel(step)} ${plan.name || planName(plan)}`;
+  // Vials carry on from those already set up for this step.
+  const before = existing.filter((c) => c.lineStep === step.id).length;
   return Array.from({ length: vials }, (_, i) => ({
-    name: `${base} vial ${String(i + 1)}`,
+    name: `${base} vial ${String(before + i + 1)}`,
     data: {
       mother: parent(true),
       motherGenotype: cross.mothers?.genotype ? written(cross.mothers.genotype) : '',

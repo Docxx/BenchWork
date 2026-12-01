@@ -4,6 +4,15 @@ import { addDays } from './schedule';
 export const LINE_KIND = 'flyline';
 export const LINE_FOLDER = 'Fly room/Transgenic lines';
 export const GROUPS = ['Virgin females', 'Other females', 'Males', 'Mixed', 'Other'] as const;
+/** Flies collected on one day for a collection, and the crosses set up with them. */
+export interface Batch {
+  id: string;
+  /** `YYYY-MM-DD`. */
+  date: string;
+  count: number;
+  /** Paths of the crosses set up from this batch. */
+  crosses: string[];
+}
 export interface Collection {
   id: string;
   group: string;
@@ -15,6 +24,8 @@ export interface Collection {
   resolution?: string;
   note?: string;
   carried?: boolean;
+  /** What was collected, day by day. `actual` is their total. */
+  batches?: Batch[];
 }
 export interface LineStep {
   id: string;
@@ -23,6 +34,8 @@ export interface LineStep {
   collections: Collection[];
   done: boolean;
   completedOn?: string;
+  /** When it actually started, if not when the step before it finished. */
+  startedOn?: string;
   remainderStep?: boolean;
 }
 export interface LinePlan {
@@ -56,6 +69,7 @@ export function readLine(path: string, data: Record<string, unknown>): SavedLine
       days: Math.max(0, Math.floor(Number(s['days']) || 0)),
       done: s['done'] === true,
       completedOn: text(s['completedOn']),
+      startedOn: text(s['startedOn']),
       remainderStep: s['remainderStep'] === true,
       collections: rows(s['collections']).map((c, i) => ({
         id: text(c['id']) || String(i),
@@ -68,20 +82,61 @@ export function readLine(path: string, data: Record<string, unknown>): SavedLine
         count: text(c['count']),
         source: text(c['source']),
         reason: text(c['reason']),
+        batches: rows(c['batches']).map((b, j) => ({
+          id: text(b['id']) || `${String(i)}-${String(j)}`,
+          date: text(b['date']).slice(0, 10),
+          count: Math.max(0, Math.floor(Number(b['count']) || 0)),
+          crosses: Array.isArray(b['crosses'])
+            ? b['crosses'].filter((x): x is string => typeof x === 'string')
+            : [],
+        })),
       })),
     })),
   };
 }
 
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * When each step runs. A step starts when the one before it finished, or on
+ * the day it actually started; a finished step ends on the day it was done,
+ * earlier or later than planned, and the steps after it follow.
+ */
 export function scheduleLine(plan: LinePlan) {
   let day = plan.start;
   return plan.steps.map((step) => {
-    const start = day;
-    day = addDays(day, step.days);
-    const end = day;
-    if (step.done && step.completedOn && step.completedOn > end) day = step.completedOn;
+    const start = DAY.test(step.startedOn ?? '') ? (step.startedOn ?? day) : day;
+    const planned = addDays(start, step.days);
+    const end =
+      step.done && DAY.test(step.completedOn ?? '') && (step.completedOn ?? '') >= start
+        ? (step.completedOn ?? planned)
+        : planned;
+    day = end;
     return { step, start, end };
   });
+}
+
+/** How many were collected: the batches' total, or the count typed before batches. */
+export function collected(c: Collection): number {
+  if (c.batches && c.batches.length > 0) return c.batches.reduce((n, b) => n + b.count, 0);
+  const typed = Number(c.actual);
+  return Number.isFinite(typed) && typed > 0 ? Math.floor(typed) : 0;
+}
+
+/** A collection with its batches changed, and its total kept with them. */
+export function withBatches(c: Collection, batches: Batch[]): Collection {
+  const sorted = [...batches].sort((a, b) => a.date.localeCompare(b.date));
+  const next = { ...c, batches: sorted };
+  return { ...next, actual: sorted.length > 0 ? String(collected(next)) : (c.actual ?? '') };
+}
+
+/** Changes one step of a plan. */
+export function changeStep(
+  plan: LinePlan,
+  id: string,
+  change: (s: LineStep) => LineStep,
+): LinePlan {
+  return { ...plan, steps: plan.steps.map((s) => (s.id === id ? change(s) : s)) };
 }
 
 export function cleanCopy(plan: LinePlan, start: string, template: boolean): LinePlan {
@@ -95,11 +150,13 @@ export function cleanCopy(plan: LinePlan, start: string, template: boolean): Lin
         ...s,
         done: false,
         completedOn: '',
+        startedOn: '',
         collections: s.collections
           .filter((c) => !c.carried)
           .map((c) => ({
             ...c,
             actual: '',
+            batches: [],
             resolution: '',
             note: '',
           })),
@@ -111,25 +168,21 @@ export function completeStep(plan: LinePlan, current: LineStep, date: string): L
   const index = plan.steps.findIndex((s) => !s.done);
   if (plan.template || plan.steps[index]?.id !== current.id)
     throw new Error('Open the next unfinished step.');
+  // Whatever was collected is accepted; a shortfall is carried only if asked.
   const remainder: Collection[] = [];
   for (const c of current.collections) {
-    const actual = Number(c.actual);
-    if (!c.actual?.trim() || !Number.isSafeInteger(actual) || actual < 0)
-      throw new Error('Enter the actual count for each collection.');
-    const missing = Number(c.count) - actual;
-    if (missing <= 0) continue;
-    if (c.resolution === 'carry') {
+    const missing = Number(c.count) - collected(c);
+    if (missing > 0 && c.resolution === 'carry') {
       remainder.push({
         ...c,
         id: crypto.randomUUID(),
         count: String(missing),
         actual: '',
+        batches: [],
         resolution: '',
         note: '',
         carried: true,
       });
-    } else if (c.resolution !== 'note' || !c.note?.trim()) {
-      throw new Error('Choose how to handle each shortfall and record a note when proceeding.');
     }
   }
   const steps = [...plan.steps];
