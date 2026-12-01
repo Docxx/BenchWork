@@ -30,6 +30,10 @@ describe('genotypes', () => {
     expect(markerOf('TM6', DEFAULT_MARKERS)?.short).toBe('Hu');
     expect(markerOf('CyO-GFP', DEFAULT_MARKERS)?.balancer).toBe(true);
     expect(markerOf('elav-Gal4', DEFAULT_MARKERS)).toBeNull();
+    expect(markerOf('Drs-GFP', DEFAULT_MARKERS)).toBeNull();
+    expect(markerOf('Sp1', DEFAULT_MARKERS)).toBeNull();
+    expect(markerOf('Dr[Mio]', DEFAULT_MARKERS)?.short).toBe('Dr');
+    expect(markerOf('FM7c', DEFAULT_MARKERS)?.balancer).toBe(true);
   });
 });
 

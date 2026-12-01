@@ -126,7 +126,11 @@ export function alleles(copy: string): string[] {
 export function markerOf(allele: string, markers: readonly Marker[]): Marker | null {
   let best: Marker | null = null;
   for (const m of markers) {
-    if (allele.startsWith(m.name) && (best === null || m.name.length > best.name.length)) {
+    // A dominant marker is a whole name: `Dr[Mio]` is Drop, `Drs-GFP` is not.
+    // Balancers keep their variants, such as FM7c and SM6a.
+    const after = allele.charAt(m.name.length);
+    const whole = m.balancer || !/[A-Za-z0-9]/.test(after);
+    if (allele.startsWith(m.name) && whole && (best === null || m.name.length > best.name.length)) {
       best = m;
     }
   }
