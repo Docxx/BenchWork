@@ -706,14 +706,14 @@ button.fly-tag-filter[aria-pressed='true'] {
 .fly-guide > p[role='status'] {
   color: var(--muted);
 }
-.fly-timeline {
+.fly-guide-timeline {
   position: relative;
   height: 2.1rem;
   margin: 1.5rem 0 0.25rem;
   border-radius: var(--radius);
   background: var(--bg);
 }
-.fly-timeline-step {
+.fly-guide-timeline-step {
   position: absolute;
   top: 0;
   bottom: 0;
@@ -731,30 +731,30 @@ button.fly-tag-filter[aria-pressed='true'] {
   overflow: hidden;
   white-space: nowrap;
 }
-.fly-timeline-step.done {
+.fly-guide-timeline-step.done {
   background: var(--accent-soft);
   color: var(--text);
 }
-.fly-timeline-step.now {
+.fly-guide-timeline-step.now {
   border: 2px solid var(--accent);
   color: var(--text);
   font-weight: 600;
 }
-.fly-timeline-today {
+.fly-guide-timeline-today {
   position: absolute;
   top: -1.2rem;
   bottom: -0.3rem;
   border-left: 2px solid var(--section-red);
   pointer-events: none;
 }
-.fly-timeline-today small {
+.fly-guide-timeline-today small {
   position: absolute;
   top: 0;
   left: 0.25rem;
   color: var(--section-red);
   line-height: 1;
 }
-.fly-timeline-dates {
+.fly-guide-timeline-dates {
   display: flex;
   justify-content: space-between;
   color: var(--muted);
