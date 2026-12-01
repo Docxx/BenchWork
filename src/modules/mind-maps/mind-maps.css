@@ -570,3 +570,17 @@ svg.mind-map-area.markmap[style*='background-color'] {
 .canvas-board.pan-locked :is(.react-flow__node, .react-flow__edge) * {
   pointer-events: none;
 }
+
+.canvas-files li {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.canvas-files li > button:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.canvas-file-actions {
+  display: flex;
+  gap: 0.15rem;
+}

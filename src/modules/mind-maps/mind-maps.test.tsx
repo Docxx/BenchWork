@@ -400,7 +400,7 @@ describe('Mind maps: canvases', () => {
     renderView(store);
     await act(() => state().openModuleView('mind-maps.canvases'));
     await settle();
-    expect(screen.getByRole('button', { name: /Board/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Board/ })).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Plans' } });
     fireEvent.change(screen.getByLabelText('Template'), { target: { value: 'Project plan' } });
@@ -416,6 +416,30 @@ describe('Mind maps: canvases', () => {
     ]);
     expect(doc.links.map((link) => link.to)).toEqual(doc.items.slice(1).map((item) => item.id));
     expect(state().openFile).toBe('Lab/Plans.canvas.json');
+  });
+
+  it('are renamed and deleted from the list, staying canvases', async () => {
+    const { platform, store, state } = await openVault();
+    renderView(store);
+    await act(() => state().openModuleView('mind-maps.canvases'));
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: 'Rename Board' }));
+    await settle();
+    expect(state().textPrompt).toMatchObject({ title: 'Rename mind map', initial: 'Board' });
+    act(() => {
+      state().answerText('Ideas board');
+    });
+    await settle();
+    expect(platform.snapshot()['Lab/Ideas board.canvas.json']).toBeDefined();
+    expect(platform.snapshot()['Lab/Board.canvas.json']).toBeUndefined();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete Ideas board' }));
+    await settle();
+    act(() => {
+      state().answerRecycle(true);
+    });
+    await settle();
+    expect(platform.snapshot()['Lab/Ideas board.canvas.json']).toBeUndefined();
   });
 
   it('a page has a button for its mind map', async () => {

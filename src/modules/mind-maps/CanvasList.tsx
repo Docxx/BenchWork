@@ -80,6 +80,19 @@ export function CanvasList({ ctx }: { ctx: ModuleContext }) {
     };
   }, [ctx]);
 
+  /** Renames a canvas, keeping it a canvas. */
+  const rename = async (path: string) => {
+    const typed = await ctx.app.askText({
+      title: 'Rename mind map',
+      label: 'Name',
+      initial: canvasName(path),
+    });
+    const title = typed?.trim() ?? '';
+    if (title === '' || title === canvasName(path)) return;
+    if ((await ctx.app.renameItem(path, `${title}${CANVAS_ENDING}`)) !== null) {
+      setReads((n) => n + 1);
+    }
+  };
   const create = () => {
     if (name.trim() === '') return;
     void createCanvas(ctx, folder, name, starterCanvas(name.trim(), template)).then(() => {
@@ -153,6 +166,30 @@ export function CanvasList({ ctx }: { ctx: ModuleContext }) {
                 <span className="canvas-file-name">{canvasName(c.path)}</span>
                 <span className="hint">{c.path.split('/').slice(0, -1).join(' › ')}</span>
               </button>
+              <span className="canvas-file-actions">
+                <button
+                  type="button"
+                  className="quiet"
+                  aria-label={`Rename ${canvasName(c.path)}`}
+                  onClick={() => void rename(c.path)}
+                >
+                  Rename
+                </button>
+                <button
+                  type="button"
+                  className="quiet"
+                  aria-label={`Delete ${canvasName(c.path)}`}
+                  onClick={() =>
+                    void ctx.app
+                      .askToRecycle({ path: c.path, name: canvasName(c.path) })
+                      .then((gone) => {
+                        if (gone) setReads((n) => n + 1);
+                      })
+                  }
+                >
+                  Delete
+                </button>
+              </span>
             </li>
           ))}
         </ul>
