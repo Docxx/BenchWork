@@ -497,6 +497,16 @@ export interface ModuleApp {
    * Modules cannot delete files any other way.
    */
   askToRecycle(options: { path: string; name: string }): Promise<boolean>;
+  /**
+   * Renames a notebook, section or page, keeping links to it working.
+   * Returns its new path, or null if it could not be renamed.
+   */
+  renameItem(path: string, title: string): Promise<string | null>;
+  /**
+   * Moves a page or section into another folder, keeping links to it
+   * working. Returns its new path, or null if it could not be moved.
+   */
+  moveItem(path: string, folder: string): Promise<string | null>;
   /** Shows a short message. */
   notify(message: string): void;
   /** Plays the timer cue using this device's current theme, volume and sound setting. */

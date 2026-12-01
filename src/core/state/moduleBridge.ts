@@ -176,6 +176,8 @@ export function createModuleBridge(store: AppStore, platform: PlatformAdapter): 
     askText: (options) => state().askText(options),
     choose: (options) => state().askChoice(options),
     askToRecycle: (options) => state().askToRecycle(options),
+    renameItem: (path, title) => state().renameItem(path, title),
+    moveItem: (path, folder) => state().moveItem(path, folder),
     notify: (message) => {
       store.setState({ sidebarNotice: message });
     },

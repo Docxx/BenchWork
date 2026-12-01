@@ -197,6 +197,16 @@ describe('the app as modules see it', () => {
     expect(ctx.vault.vaultPathOf('D:/Raw/scan.tif')).toBeNull();
   });
 
+  it('renames and moves a page for a module', async () => {
+    const { platform, ctx } = await openVault();
+    const renamed = await ctx.app.renameItem('LPS model/Experiments/Dose.md', 'Dose response');
+    expect(renamed).toBe('LPS model/Experiments/Dose response.md');
+    const moved = await ctx.app.moveItem(renamed ?? '', 'LPS model/Data');
+    expect(moved).toBe('LPS model/Data/Dose response.md');
+    expect(await platform.exists('LPS model/Experiments/Dose.md')).toBe(false);
+    expect(await platform.exists('LPS model/Data/Dose response.md')).toBe(true);
+  });
+
   it('opens pages in the editor and other files in their viewer', async () => {
     const { state, ctx } = await openVault();
     await ctx.app.open('LPS model/Data/day7.csv');

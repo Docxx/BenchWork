@@ -671,6 +671,8 @@ export function createModuleContext(
       askText: (options) => app().askText(options),
       choose: (options) => app().choose(options),
       askToRecycle: (options) => app().askToRecycle(options),
+      renameItem: (path, title) => app().renameItem(path, title),
+      moveItem: (path, folder) => app().moveItem(path, folder),
       notify: (message) => {
         app().notify(message);
       },
