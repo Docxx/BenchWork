@@ -7,6 +7,7 @@ import { CROSS_STATUSES, linkName, type Cross } from './records';
 import { dueSteps, nearestTemperature, steps, TEMPERATURES } from './schedule';
 import { dayLabel, nextFlip } from './StocksTab';
 import { today, useFly, type FlyStore } from './store';
+import { makeCrossLabels } from './crossLabel';
 
 const ACTIVE = new Set(['Planned', 'Set up', 'Collecting']);
 
@@ -82,8 +83,12 @@ function CrossEditor({
         <button
           type="button"
           className="quiet"
-          title="Opens Label Studio, where this record can fill a label"
-          onClick={() => void ctx.app.openView('labels.studio')}
+          title="Makes a vial label for this cross in Label Studio, with a code that opens it here"
+          onClick={() => {
+            void makeCrossLabels(ctx, store, [cross]).catch((err: unknown) => {
+              ctx.app.notify(err instanceof Error ? err.message : String(err));
+            });
+          }}
         >
           Print a label
         </button>

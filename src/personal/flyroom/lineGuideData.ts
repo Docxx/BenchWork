@@ -44,7 +44,7 @@ const FEMALES = /female/i;
 const MALES = /^males?$/i;
 
 /** The stock a source names, by its number (`BL 36559`) or its name. */
-function stockFor(source: string, stocks: readonly Stock[]): Stock | null {
+export function stockFor(source: string, stocks: readonly Stock[]): Stock | null {
   const number = /\b(\d{3,6})\b/.exec(source)?.[1];
   if (number !== undefined) {
     const found = stocks.find((s) => s.number.replace(/\D/g, '') === number);

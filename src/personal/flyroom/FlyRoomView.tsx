@@ -23,14 +23,19 @@ export function FlyRoomView({
 }: {
   ctx: ModuleContext;
   store: FlyStore;
-  /** A tab to open at, such as `crosses` from the Home card, or `stock:<code>` from a label. */
+  /** A tab to open at, such as `crosses` from the Home card, or `stock:<code>` or `cross:<code>` from a label. */
   start?: string | null;
 }) {
-  const [tab, setTab] = useState<Tab>(TABS.find((t) => t.id === start)?.id ?? 'stocks');
+  // A cross's label opens it on the Crosses tab: `cross:<code>`.
+  const crossCode = start?.startsWith('cross:') ? start.slice('cross:'.length).toUpperCase() : null;
+  const [tab, setTab] = useState<Tab>(
+    crossCode ? 'crosses' : (TABS.find((t) => t.id === start)?.id ?? 'stocks'),
+  );
   const labelCode = start?.startsWith('stock:') ? start.slice('stock:'.length) : null;
   const [plan, setPlan] = useState<Plan>(emptyPlan);
   const [openCross, setOpenCross] = useState<string | null>(null);
-  const { settings } = useFly(store);
+  const { settings, crosses } = useFly(store);
+  const scannedCross = crossCode ? (crosses.find((c) => c.code === crossCode)?.path ?? null) : null;
   const look = settings.look;
   const setLook = (changes: Partial<Look>) =>
     void store.saveSettings({ ...settings, look: { ...look, ...changes } });
@@ -109,7 +114,7 @@ export function FlyRoomView({
           <CrossesTab
             ctx={ctx}
             store={store}
-            open={openCross}
+            open={openCross ?? scannedCross}
             onOpen={setOpenCross}
             onCrossOn={(next) => {
               setPlan(next);

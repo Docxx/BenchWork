@@ -11,8 +11,8 @@ import { formatPair, parseGenotype } from './genetics';
 import type { Stock } from './records';
 import type { FlyStore } from './store';
 
-const STUDIO = 'labels.studio';
-const FOLDER = 'Labels';
+export const STUDIO = 'labels.studio';
+export const LABEL_FOLDER = 'Labels';
 
 /** The genotype as written on a vial: chromosomes left wild type at the end are dropped. */
 export function labelGenotype(genotype: string): string {
@@ -157,15 +157,15 @@ export function withTodaysDate(design: LabelDesign): LabelDesign {
   };
 }
 
-async function savedDesigns(ctx: ModuleContext): Promise<LabelDesign[]> {
-  if (!(await ctx.vault.exists(FOLDER))) return [];
-  const files = (await ctx.vault.listDir(FOLDER)).filter(
+export async function savedDesigns(ctx: ModuleContext): Promise<LabelDesign[]> {
+  if (!(await ctx.vault.exists(LABEL_FOLDER))) return [];
+  const files = (await ctx.vault.listDir(LABEL_FOLDER)).filter(
     (e) => !e.isDir && e.name.endsWith('.label.json'),
   );
   const designs = await Promise.all(
     files.slice(0, 2000).map(async (e) => {
       try {
-        return parseLabelDesign(JSON.parse(await ctx.vault.readText(`${FOLDER}/${e.name}`)));
+        return parseLabelDesign(JSON.parse(await ctx.vault.readText(`${LABEL_FOLDER}/${e.name}`)));
       } catch {
         return null;
       }
@@ -178,7 +178,7 @@ async function savedDesigns(ctx: ModuleContext): Promise<LabelDesign[]> {
  * A label made here goes to the phone as well, so it is there without
  * exporting a pack. Quiet: the label is saved in the vault either way.
  */
-async function sendToPhone(ctx: ModuleContext, design: LabelDesign): Promise<void> {
+export async function sendToPhone(ctx: ModuleContext, design: LabelDesign): Promise<void> {
   if (!ctx.cards.available()) return;
   try {
     await ctx.cards.put('label', design.id, design);
@@ -188,7 +188,7 @@ async function sendToPhone(ctx: ModuleContext, design: LabelDesign): Promise<voi
 }
 
 /** The initials labels are signed with, asked for once and kept in settings. */
-async function labelInitials(ctx: ModuleContext, store: FlyStore): Promise<string | null> {
+export async function labelInitials(ctx: ModuleContext, store: FlyStore): Promise<string | null> {
   const kept = store.snapshot().settings.initials;
   if (kept !== '') return kept;
   const typed = await ctx.app.askText({ title: 'Your initials', label: 'Initials for labels' });
@@ -249,9 +249,12 @@ export async function makeStockLabels(
     ...(data ? { data } : {}),
     rows,
   };
-  await ctx.vault.ensureDir(FOLDER);
+  await ctx.vault.ensureDir(LABEL_FOLDER);
   const saved = parseLabelDesign(design);
-  await ctx.vault.writeText(`${FOLDER}/${design.id}.label.json`, JSON.stringify(saved, null, 2));
+  await ctx.vault.writeText(
+    `${LABEL_FOLDER}/${design.id}.label.json`,
+    JSON.stringify(saved, null, 2),
+  );
   await sendToPhone(ctx, saved);
   await ctx.app.openView(STUDIO, design.id);
 }
@@ -286,8 +289,8 @@ export async function makeStockLabel(
           .sort((a, b) => (a.savedAt ?? '').localeCompare(b.savedAt ?? ''))
           .at(-1) ?? null,
       );
-  const path = `${FOLDER}/${design.id}.label.json`;
-  await ctx.vault.ensureDir(FOLDER);
+  const path = `${LABEL_FOLDER}/${design.id}.label.json`;
+  await ctx.vault.ensureDir(LABEL_FOLDER);
   if (existing) await ctx.vault.keepSnapshot(path);
   const saved = parseLabelDesign(design);
   await ctx.vault.writeText(path, JSON.stringify(saved, null, 2));

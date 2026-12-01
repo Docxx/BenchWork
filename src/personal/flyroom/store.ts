@@ -250,6 +250,15 @@ export class FlyStore {
     return path;
   }
 
+  /** Creates several crosses, such as one per vial, and gives back their paths in order. */
+  async createCrosses(
+    list: readonly { name: string; data: Record<string, unknown> }[],
+  ): Promise<string[]> {
+    const paths: string[] = [];
+    for (const { name, data } of list) paths.push(await this.createCross(name, data));
+    return paths;
+  }
+
   /**
    * Adds imported stocks. One already here with the same name and genotype
    * is skipped, so importing a file again adds nothing; repeated rows in one

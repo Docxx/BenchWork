@@ -415,6 +415,8 @@ export function LinesTab({ ctx, store }: { ctx: ModuleContext; store: FlyStore }
               <h3>{plan.name}</h3>
               <AssistantActions ctx={ctx} where="flyline" target={{ path: plan.path }} />
               <LineGuide
+                ctx={ctx}
+                store={store}
                 plan={plan}
                 stocks={stocks}
                 markers={settings.markers}

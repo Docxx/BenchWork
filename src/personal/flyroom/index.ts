@@ -55,6 +55,13 @@ export default defineModule({
       open: (code) => void ctx.app.openView(VIEW, `stock:${code}`),
     });
 
+    // A cross's QR label, `benchwork://c/<code>`, opens it here too.
+    ctx.views.registerLinkHandler({
+      id: 'flyroom.cross-links',
+      kind: 'c',
+      open: (code) => void ctx.app.openView(VIEW, `cross:${code}`),
+    });
+
     ctx.views.registerWidget({
       id: 'flyroom.today',
       starts: { home: true },

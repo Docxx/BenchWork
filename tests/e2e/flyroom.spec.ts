@@ -184,6 +184,95 @@ test('runs a sequential line plan, carries a shortfall and reuses a clean templa
   await expect(page.getByLabel('Actual collected (target 5)')).toHaveValue('');
 });
 
+test('sets up crosses when a line step is complete, labels them, and a label opens its cross', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('tab', { name: 'Modules', exact: true }).click();
+  await page.getByRole('switch', { name: /Label Studio/ }).click();
+  await page.evaluate(async () => {
+    const memory = window.__benchworkMemory;
+    await memory?.ensureDir('Fly room/Stocks');
+    await memory?.ensureDir('Fly room/Transgenic lines');
+    await memory?.writeTextAtomic(
+      'Fly room/Stocks/BL 36559.flystock.yaml',
+      'genotype: "Drs-GFP ; Dif[1] cn bw"\nnumber: "36559"\nstatus: Healthy\n',
+    );
+    await memory?.writeTextAtomic(
+      'Fly room/Stocks/BL 55706.flystock.yaml',
+      'genotype: "y w ; DptA-mCherry"\nnumber: "55706"\nstatus: Healthy\n',
+    );
+    await memory?.writeTextAtomic(
+      'Fly room/Transgenic lines/Reporter.flyline.yaml',
+      [
+        'name: Reporter',
+        'start: 2026-11-24',
+        'steps:',
+        '  - id: g1',
+        '    title: "G1 · BL 36559 virgins × BL 55706 males"',
+        '    days: 14',
+        '    collections:',
+        '      - { id: a, group: Virgin females, count: "20", source: "BL 36559", reason: Mothers }',
+        '      - { id: b, group: Males, count: "12", source: "BL 55706", reason: Fathers }',
+        '  - { id: g2, title: "G2 · F1 sib-cross", days: 14, collections: [] }',
+      ].join('\n'),
+    );
+  });
+  await page.getByRole('button', { name: 'Fly room', exact: true }).first().click();
+  await page.getByRole('tab', { name: 'Transgenic lines' }).click();
+  await page.getByLabel('Actual collected (target 20)').fill('20');
+  await page.getByLabel('Actual collected (target 12)').fill('12');
+  await page.getByRole('button', { name: 'Mark step complete' }).click();
+
+  const setup = page.getByRole('region', { name: 'Set up crosses' });
+  await expect(setup).toContainText('♀ BL 36559 × ♂ BL 55706');
+  await setup.getByLabel('Vials').fill('2');
+  await setup.getByLabel('Temperature').selectOption('18');
+  await setup.getByLabel('Set up on').fill('2026-12-01');
+  await setup.getByRole('button', { name: 'Create crosses' }).click();
+  await expect(setup.getByRole('status')).toHaveText('2 crosses added to the Crosses page.');
+  const crosses = () =>
+    page.evaluate(() =>
+      Object.entries(window.__benchworkMemory?.snapshot() ?? {}).filter(([p]) =>
+        p.endsWith('.flycross.yaml'),
+      ),
+    );
+  await expect
+    .poll(async () => (await crosses()).map(([p]) => p).sort())
+    .toEqual([
+      'Fly room/Crosses/G1 Reporter vial 1.flycross.yaml',
+      'Fly room/Crosses/G1 Reporter vial 2.flycross.yaml',
+    ]);
+  const first = (await crosses())[0]?.[1] ?? '';
+  expect(first).toContain('mother: "[[BL 36559]]"');
+  expect(first).toContain('temperature: 18');
+  expect(first).toContain('lineStep: g1');
+
+  await setup.getByRole('button', { name: 'Make labels' }).click();
+  const prompt = page.getByRole('dialog', { name: 'Your initials' });
+  await prompt.getByLabel('Initials for labels').fill('RP');
+  await prompt.getByLabel('Initials for labels').press('Enter');
+  await expect(page.getByLabel('Template name', { exact: true })).toHaveValue(
+    'Cross labels, 2 vials',
+  );
+  const label = await page.evaluate(
+    () =>
+      Object.entries(window.__benchworkMemory?.snapshot() ?? {}).find(([p]) =>
+        p.endsWith('.label.json'),
+      )?.[1] ?? '',
+  );
+  expect(label).toContain('"date": "1 Dec 2026 · 18 °C"');
+  const code = /benchwork:\/\/c\/([0-9A-Z]{8})/.exec(label)?.[1] ?? '';
+  expect(code).toMatch(/^[0-9A-Z]{8}$/);
+
+  await page.evaluate((c) => {
+    window.__benchworkMemory?.openAppLink(`benchwork://c/${c}`);
+  }, code);
+  await expect(
+    page.locator('.fly-view').getByRole('region', { name: /^Cross G1 Reporter vial/ }),
+  ).toBeVisible();
+});
+
 test('a scanned label link opens its stock', async ({ page }) => {
   await page.evaluate(async () => {
     const memory = window.__benchworkMemory;

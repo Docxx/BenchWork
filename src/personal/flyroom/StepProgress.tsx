@@ -7,11 +7,14 @@ export function StepProgress({
   step,
   busy,
   save,
+  onComplete,
 }: {
   plan: LinePlan;
   step: LineStep;
   busy: boolean;
   save: (p: LinePlan) => Promise<void>;
+  /** Called once the step is saved as complete, with the day. */
+  onComplete?: (day: string) => void;
 }) {
   const [collections, set] = useState(step.collections);
   const [error, setError] = useState('');
@@ -24,7 +27,10 @@ export function StepProgress({
         e.preventDefault();
         setError('');
         try {
-          void save(completeStep(plan, { ...step, collections }, today()));
+          const day = today();
+          void save(completeStep(plan, { ...step, collections }, day)).then(() => {
+            onComplete?.(day);
+          });
         } catch (err) {
           setError(err instanceof Error ? err.message : 'Check collection details.');
         }

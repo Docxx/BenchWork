@@ -66,6 +66,7 @@ architecture is in [SPEC.md](SPEC.md) and feature guides are in `docs/`.
 - [ ] Checked on the PC and the tablet
 - [x] Transgenic line guide: timeline with today, the step on hand with its cross and counts, other steps folded
 - [x] Line plan and progress exported as a PDF for meetings
+- [x] Completing a line step sets up its crosses (one per vial) on the Crosses page, with cross labels whose QR code opens the cross
 - [ ] Line guide and PDF checked with the real plans on the PC
 
 ## Tweaks, 13 Nov 2026 (0.17.0)

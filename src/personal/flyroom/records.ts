@@ -63,6 +63,10 @@ export interface Cross {
   wanted: string;
   purpose: string;
   notes: string;
+  /** The short code its QR label carries, or empty before it has a label. */
+  code: string;
+  /** The line plan step it was set up for, by id, or empty. */
+  lineStep: string;
 }
 
 /** A value as text: dates as `YYYY-MM-DD`. */
@@ -133,6 +137,8 @@ export function readCross(path: string, data: Record<string, unknown>): Cross {
     wanted: text(data['wanted']),
     purpose: text(data['purpose']),
     notes: text(data['notes']),
+    code: text(data['code']).toUpperCase(),
+    lineStep: text(data['lineStep']),
   };
 }
 
