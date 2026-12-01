@@ -8,18 +8,42 @@ export function SyncProgress() {
   return activity && <ActiveProgress activity={activity} />;
 }
 
-function ActiveProgress({ activity }: { activity: SyncActivity }) {
-  const [now, setNow] = useState<number | null>(null);
+/**
+ * Whether this is a real transfer worth showing: changes going up or coming
+ * down. Routine checks, which run every few seconds, stay out of sight.
+ */
+export function isTransfer(activity: SyncActivity): boolean {
+  switch (activity.phase) {
+    case 'Preparing files':
+    case 'Sending changes':
+    case 'Downloading file':
+    case 'Updating local files':
+      return true;
+    case 'Receiving changes':
+      return activity.done > 0;
+    default:
+      return false;
+  }
+}
+
+/** A transfer shows once it has run this long, so quick ones never flash up. */
+const SHOW_AFTER = 1500;
+
+export function ActiveProgress({ activity }: { activity: SyncActivity }) {
+  const [now, setNow] = useState(() => Date.now());
+  // Once shown, the box stays until this sync finishes, through its checks.
+  const [shown, setShown] = useState(false);
   useEffect(() => {
-    // Routine short background checks should not flash over the notebook.
     const timer = setInterval(() => {
       setNow(Date.now());
-    }, 1100);
+    }, 500);
     return () => {
       clearInterval(timer);
     };
   }, []);
-  if (now === null) return null;
+  const due = isTransfer(activity) && now - activity.started >= SHOW_AFTER;
+  if (due && !shown) setShown(true);
+  if (!shown && !due) return null;
   const { phase, done, total, path, started } = activity;
   const elapsed = (now - started) / 1000;
   const remaining =
