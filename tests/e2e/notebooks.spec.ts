@@ -65,18 +65,29 @@ test('renames a page, keeping it a .md file', async ({ page }) => {
 
 test('drags a page into another notebook, and reorders within a notebook', async ({ page }) => {
   await row(page, 'LPS model').click();
+  // The drag events go to the rows directly, with one DataTransfer, and the
+  // drop point is measured at that moment, as a mouse-driven drag in Chromium
+  // can miss the dragover, or land on a row that has just moved, when busy.
   const drag = async (target: string, before = false) => {
-    const source = row(page, 'Plan');
-    const box = await row(page, target).boundingBox();
-    if (!box) throw new Error('Drop target is not visible');
-    const x = box.x + 30,
-      y = box.y + (before ? 2 : box.height / 2);
-    await source.hover();
-    await page.mouse.down();
-    await page.mouse.move(x, y, { steps: 12 });
-    // Chromium needs a further move over the target to dispatch dragover reliably.
-    await page.mouse.move(x + 1, y);
-    await page.mouse.up();
+    const source = await row(page, 'Plan').elementHandle();
+    const over = await row(page, target).elementHandle();
+    await page.evaluate(
+      ([from, to, top]) => {
+        const box = to.getBoundingClientRect();
+        const at = { clientX: box.x + 30, clientY: box.y + (top ? 2 : box.height / 2) };
+        const dataTransfer = new DataTransfer();
+        const fire = (el: Element, type: string, point = {}) =>
+          el.dispatchEvent(
+            new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer, ...point }),
+          );
+        fire(from, 'dragstart');
+        fire(to, 'dragenter', at);
+        fire(to, 'dragover', at);
+        fire(to, 'drop', at);
+        fire(from, 'dragend');
+      },
+      [source, over, before] as const,
+    );
   };
   await drag('Archive');
   await expect(row(page, 'Plan')).toBeVisible();
