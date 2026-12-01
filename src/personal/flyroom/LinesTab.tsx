@@ -1,5 +1,4 @@
 import { AssistantActions, type ModuleContext } from '@core/api';
-import { Check, Circle, CircleDot, ArrowRight } from 'lucide-react';
 import { useState } from 'react';
 import {
   cleanCopy,
@@ -10,7 +9,7 @@ import {
   type LinePlan,
   type LineStep,
 } from './lines';
-import { StepProgress } from './StepProgress';
+import { LineGuide } from './LineGuide';
 import { today, useFly, type FlyStore } from './store';
 
 function StepEditor({
@@ -153,7 +152,7 @@ function StepEditor({
 }
 
 export function LinesTab({ ctx, store }: { ctx: ModuleContext; store: FlyStore }) {
-  const { lines, stocks, loaded } = useFly(store);
+  const { lines, stocks, settings, loaded } = useFly(store);
   const [selected, select] = useState('');
   const [draft, edit] = useState<LinePlan | null>(null);
   const [busy, setBusy] = useState(false);
@@ -166,7 +165,6 @@ export function LinesTab({ ctx, store }: { ctx: ModuleContext; store: FlyStore }
       return upcoming ? [{ plan: p, ...upcoming }] : [];
     })
     .sort((a, b) => a.start.localeCompare(b.start) || a.plan.name.localeCompare(b.plan.name));
-  const next = plan?.steps.findIndex((s) => !s.done) ?? -1;
   async function save(data: LinePlan, path?: string) {
     setBusy(true);
     setError('');
@@ -386,103 +384,14 @@ export function LinesTab({ ctx, store }: { ctx: ModuleContext; store: FlyStore }
             <>
               <h3>{plan.name}</h3>
               <AssistantActions ctx={ctx} where="flyline" target={{ path: plan.path }} />
-              <p role="status">
-                {plan.template
-                  ? 'Reusable template'
-                  : next < 0
-                    ? 'Plan complete'
-                    : `Next up · Step ${String(next + 1)} · ${plan.steps[next]?.title ?? ''}`}{' '}
-                · {plan.steps.filter((s) => s.done).length} of {plan.steps.length} complete
-              </p>
-              <nav aria-label="Plan steps" className="fly-step-map">
-                {plan.steps.map((step, i) => {
-                  const current = !plan.template && i === next;
-                  const Icon = step.done ? Check : current ? CircleDot : Circle;
-                  return (
-                    <div key={step.id}>
-                      {i > 0 && <ArrowRight size={16} aria-hidden />}
-                      <a href={'#line-step-' + step.id} aria-current={current ? 'step' : undefined}>
-                        <Icon size={16} aria-hidden />
-                        <span>
-                          <small>
-                            Step {i + 1}
-                            {step.done ? ' · Complete' : current ? ' · Next up' : ''}
-                          </small>
-                          {step.title}
-                        </span>
-                      </a>
-                    </div>
-                  );
-                })}
-              </nav>
-              <ol className="fly-line-timeline" aria-label="Line timetable">
-                {scheduleLine(plan).map(({ step, start, end }, i) => (
-                  <li
-                    id={'line-step-' + step.id}
-                    key={step.id}
-                    aria-current={!plan.template && next === i ? 'step' : undefined}
-                    className="fly-editor"
-                  >
-                    <strong>
-                      {i + 1}. {step.title}
-                    </strong>{' '}
-                    ·{' '}
-                    {plan.template
-                      ? 'Template step'
-                      : step.done
-                        ? 'Complete ' + (step.completedOn || '')
-                        : next === i
-                          ? 'Next up'
-                          : 'Upcoming'}
-                    <p>
-                      Planned {start}
-                      {start !== end && ` – ${end}`} ·{' '}
-                      {step.days === 0
-                        ? 'Same day'
-                        : `${String(step.days)} ${step.days === 1 ? 'day' : 'days'}`}
-                    </p>
-                    {step.collections.length ? (
-                      <ul aria-label="Collections">
-                        {step.collections.map((c) => (
-                          <li key={c.id}>
-                            <strong>
-                              {c.count} {c.group.toLowerCase()}
-                            </strong>{' '}
-                            from {c.source} — {c.reason}. Needed for{' '}
-                            <a href={'#line-step-' + (c.neededBy || step.id)}>
-                              {plan.steps.find((s) => s.id === (c.neededBy || step.id))?.title ||
-                                step.title}
-                            </a>
-                            .
-                            {c.actual && (
-                              <>
-                                {' '}
-                                Collected {c.actual} of {c.count}.
-                              </>
-                            )}
-                            {step.done &&
-                              Number(c.actual) < Number(c.count) &&
-                              (c.resolution === 'carry'
-                                ? ' Remainder carried forward.'
-                                : ' ' + (c.note || ''))}
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p>No collection planned.</p>
-                    )}
-                    {!plan.template && i === next && (
-                      <StepProgress
-                        key={JSON.stringify([plan.path, step])}
-                        plan={plan}
-                        step={step}
-                        busy={busy}
-                        save={(p) => save(p, plan.path)}
-                      />
-                    )}
-                  </li>
-                ))}
-              </ol>
+              <LineGuide
+                plan={plan}
+                stocks={stocks}
+                markers={settings.markers}
+                today={today()}
+                busy={busy}
+                save={(p) => save(p, plan.path)}
+              />
             </>
           ) : (
             <p>

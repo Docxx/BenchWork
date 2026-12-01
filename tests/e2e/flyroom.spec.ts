@@ -138,6 +138,9 @@ test('runs a sequential line plan, carries a shortfall and reuses a clean templa
   await page.getByRole('button', { name: 'Save plan', exact: true }).click();
   const queue = page.getByRole('region', { name: 'Fly Room work queue' });
   await expect(queue).toContainText('First collection');
+  const now = page.getByRole('region', { name: 'Current step' });
+  await expect(now).toContainText('Step 1 · First collection');
+  await expect(now).toContainText('5 virgin females from Vial A');
   await page.getByLabel('Actual collected').fill('3');
   await page.getByRole('button', { name: 'Save counts' }).click();
   await expect
@@ -153,15 +156,13 @@ test('runs a sequential line plan, carries a shortfall and reuses a clean templa
   await page.getByRole('button', { name: 'Mark step complete' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Plan complete' })).toBeVisible();
   await expect(queue).toContainText('No pending line steps');
-  await expect(
-    page
-      .getByRole('navigation', { name: 'Plan steps' })
-      .getByRole('link', { name: /Complete.*Review/ }),
-  ).toBeVisible();
-  const timetable = page.getByRole('list', { name: 'Line timetable' });
-  await expect(timetable.getByRole('link', { name: 'Review' }).first()).toBeVisible();
-  await expect(timetable).toContainText('Collected 1 of 2');
-  await expect(timetable).toContainText('Reviewed available flies');
+  await expect(page.getByRole('list', { name: 'Line timeline' })).toContainText('Review');
+  await expect(page.getByRole('region', { name: 'Current step' })).toHaveCount(0);
+  const review = page.locator('details', { hasText: 'Step 2 · Review' });
+  await review.locator('summary').click();
+  await expect(review).toContainText('Complete');
+  await expect(review).toContainText('1 of 2');
+  await expect(review).toContainText('Reviewed available flies');
   await page.getByRole('button', { name: 'Save as reusable template' }).click();
   await page.getByRole('button', { name: 'Save template' }).click();
   await page.getByRole('button', { name: 'Start plan from template' }).click();

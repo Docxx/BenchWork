@@ -34,7 +34,11 @@ export function StepProgress({
         {collections.map((c, i) => (
           <fieldset className="fly-line-collection" key={c.id}>
             <legend>
-              {c.group} · {c.source}
+              <strong>
+                {c.count} {c.group.toLowerCase()}
+              </strong>{' '}
+              from {c.source}
+              {c.reason ? <small> · {c.reason}</small> : null}
             </legend>
             <div className="fly-fields">
               <label className="fly-field">

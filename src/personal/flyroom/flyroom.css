@@ -546,42 +546,6 @@ button.fly-tag-filter[aria-pressed='true'] {
   padding: 0;
   min-width: 0;
 }
-.fly-step-map,
-.fly-step-map > div,
-.fly-step-map a {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-.fly-step-map {
-  flex-wrap: wrap;
-}
-.fly-step-map a {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 0.45rem 0.75rem;
-  color: var(--text);
-  text-decoration: none;
-  overflow-wrap: anywhere;
-}
-.fly-step-map a[aria-current],
-.fly-step-map a:hover {
-  border-color: var(--accent);
-}
-.fly-step-map small {
-  display: block;
-  color: var(--muted);
-}
-.fly-line-timeline {
-  list-style: none;
-  padding: 0;
-}
-.fly-line-timeline [aria-current='step'] {
-  border-left: 4px solid var(--accent);
-}
-.fly-line-timeline ul {
-  margin-bottom: 0.8rem;
-}
 .fly-line-controls {
   display: flex;
   flex-wrap: wrap;
@@ -736,4 +700,216 @@ button.fly-tag-filter[aria-pressed='true'] {
 .genes-credit {
   margin-top: 0.5rem;
   font-size: 0.8em;
+}
+
+/* Transgenic line guide */
+.fly-guide > p[role='status'] {
+  color: var(--muted);
+}
+.fly-timeline {
+  position: relative;
+  height: 2.1rem;
+  margin: 1.5rem 0 0.25rem;
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.fly-timeline-step {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 2.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.85em;
+  text-decoration: none;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.fly-timeline-step.done {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.fly-timeline-step.now {
+  border: 2px solid var(--accent);
+  color: var(--text);
+  font-weight: 600;
+}
+.fly-timeline-today {
+  position: absolute;
+  top: -1.2rem;
+  bottom: -0.3rem;
+  border-left: 2px solid var(--section-red);
+  pointer-events: none;
+}
+.fly-timeline-today small {
+  position: absolute;
+  top: 0;
+  left: 0.25rem;
+  color: var(--section-red);
+  line-height: 1;
+}
+.fly-timeline-dates {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 0.8em;
+  margin-bottom: 1rem;
+}
+.fly-now {
+  border: 2px solid var(--accent);
+}
+.fly-now header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.fly-now h4 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.fly-now header > span {
+  color: var(--muted);
+}
+.fly-now h5 {
+  margin: 0.75rem 0 0.25rem;
+}
+.fly-cross {
+  margin: 0.75rem 0;
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+}
+.fly-cross-parents {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+}
+.fly-cross-parent {
+  flex: 1 1 14rem;
+}
+.fly-cross .genotype {
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: center;
+  white-space: normal;
+}
+.fly-cross-parent,
+.fly-cross-offspring li {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fly-cross small {
+  color: var(--muted);
+}
+.fly-cross-times,
+.fly-cross-arrow {
+  font-size: 1.3em;
+  color: var(--muted);
+}
+.fly-cross-offspring {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.5rem;
+}
+.fly-cross-offspring li {
+  border-style: dashed;
+}
+/* The counts for the step on hand: one row per collection, the box beside it. */
+.fly-now .fly-line-form {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.fly-now .fly-line-collection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  margin: 0;
+  padding: 0.5rem 0;
+}
+.fly-now .fly-line-collection legend {
+  float: left;
+  flex: 1 1 16rem;
+  padding: 0;
+}
+.fly-now .fly-line-collection legend small {
+  color: var(--muted);
+}
+.fly-now .fly-line-collection .fly-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.fly-now .fly-line-collection .fly-field {
+  font-size: 0.85em;
+  color: var(--muted);
+}
+.fly-now .fly-line-collection input[type='number'] {
+  width: 6rem;
+}
+.fly-collect {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.fly-collect li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.4rem 0;
+  border-top: 1px solid var(--border);
+}
+.fly-collect li > span {
+  flex: 1;
+  min-width: 0;
+}
+.fly-collect small {
+  color: var(--muted);
+  white-space: nowrap;
+}
+.fly-folded {
+  margin-top: 0.4rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.fly-folded summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+.fly-folded summary > span {
+  flex: 1;
+  min-width: 0;
+}
+.fly-folded summary small {
+  color: var(--muted);
 }
