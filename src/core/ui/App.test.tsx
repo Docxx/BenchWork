@@ -26,7 +26,7 @@ describe('App', () => {
     try {
       const activity = {
         phase: 'Sending changes' as const,
-        started: Date.now() - 4000,
+        started: Date.now(),
         done: 4,
         total: 8,
       };
@@ -35,7 +35,7 @@ describe('App', () => {
       });
       expect(screen.queryByRole('progressbar')).toBeNull();
       act(() => {
-        vi.advanceTimersByTime(1100);
+        vi.advanceTimersByTime(3500);
       });
       expect(
         screen.getByRole('progressbar', { name: 'Sending changes' }).getAttribute('value'),
