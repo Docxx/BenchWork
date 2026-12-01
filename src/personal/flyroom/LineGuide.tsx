@@ -22,7 +22,7 @@ function days(n: number): string {
 
 function ParentBox({ who, parent }: { who: string; parent: Parent | null }) {
   return (
-    <div className="fly-cross-parent">
+    <div className="fly-guide-parent">
       <small>
         {who}
         {parent ? ` · ${parent.label}` : ''}
@@ -40,20 +40,20 @@ function ParentBox({ who, parent }: { who: string; parent: Parent | null }) {
 export function CrossDiagram({ cross }: { cross: StepCross }) {
   if (!cross.mothers && !cross.fathers) return null;
   return (
-    <figure className="fly-cross" aria-label="Cross">
-      <div className="fly-cross-parents">
+    <figure className="fly-guide-cross" aria-label="Cross">
+      <div className="fly-guide-parents">
         <ParentBox who="♀ Virgins" parent={cross.mothers} />
-        <span className="fly-cross-times" aria-hidden>
+        <span className="fly-guide-cross-times" aria-hidden>
           ×
         </span>
         <ParentBox who="♂ Males" parent={cross.fathers} />
       </div>
       {cross.offspring.length > 0 && (
         <>
-          <span className="fly-cross-arrow" aria-hidden>
+          <span className="fly-guide-cross-arrow" aria-hidden>
             ↓
           </span>
-          <ul className="fly-cross-offspring" aria-label="Offspring">
+          <ul className="fly-guide-cross-offspring" aria-label="Offspring">
             {cross.offspring.map((p, i) => (
               <li key={i}>
                 <small>

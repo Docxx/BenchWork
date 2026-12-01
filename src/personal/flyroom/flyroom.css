@@ -783,13 +783,13 @@ button.fly-tag-filter[aria-pressed='true'] {
 .fly-now h5 {
   margin: 0.75rem 0 0.25rem;
 }
-.fly-cross {
+.fly-guide-cross {
   margin: 0.75rem 0;
   display: grid;
   justify-items: center;
   gap: 0.35rem;
 }
-.fly-cross-parents {
+.fly-guide-parents {
   width: 100%;
   display: flex;
   flex-wrap: wrap;
@@ -797,17 +797,17 @@ button.fly-tag-filter[aria-pressed='true'] {
   align-items: center;
   gap: 0.5rem;
 }
-.fly-cross-parent {
+.fly-guide-parent {
   flex: 1 1 14rem;
 }
-.fly-cross .genotype {
+.fly-guide-cross .genotype {
   max-width: 100%;
   flex-wrap: wrap;
   justify-content: center;
   white-space: normal;
 }
-.fly-cross-parent,
-.fly-cross-offspring li {
+.fly-guide-parent,
+.fly-guide-cross-offspring li {
   display: grid;
   justify-items: center;
   gap: 0.25rem;
@@ -817,15 +817,15 @@ button.fly-tag-filter[aria-pressed='true'] {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.fly-cross small {
+.fly-guide-cross small {
   color: var(--muted);
 }
-.fly-cross-times,
-.fly-cross-arrow {
+.fly-guide-cross-times,
+.fly-guide-cross-arrow {
   font-size: 1.3em;
   color: var(--muted);
 }
-.fly-cross-offspring {
+.fly-guide-cross-offspring {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -834,7 +834,7 @@ button.fly-tag-filter[aria-pressed='true'] {
   grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
   gap: 0.5rem;
 }
-.fly-cross-offspring li {
+.fly-guide-cross-offspring li {
   border-style: dashed;
 }
 /* The counts for the step on hand: one row per collection, the box beside it. */
