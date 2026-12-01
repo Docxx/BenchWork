@@ -127,6 +127,22 @@ export function SettingsPanel({ ctx, store }: { ctx: ModuleContext; store: Setti
         no limit.
       </p>
 
+      <h4>Changes</h4>
+      <label className="choice">
+        <input
+          type="checkbox"
+          checked={settings.makeChanges}
+          onChange={(e) => {
+            change({ ...settings, makeChanges: e.target.checked });
+          }}
+        />
+        Make changes when I ask
+      </label>
+      <p className="hint">
+        Morgan edits, creates, renames and moves pages when you ask it to, and shows each change
+        with Undo. It only recycles a page after you confirm, and never changes private folders.
+      </p>
+
       <h4>Private folders</h4>
       <p className="hint">Morgan never searches or reads these folders.</p>
       <div className="ai-folders">

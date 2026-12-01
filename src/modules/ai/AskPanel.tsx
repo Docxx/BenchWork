@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { AssistantSuggestion, ModuleContext } from '@core/api';
-import type { Conversation, Turn } from './conversation';
+import type { ChangeShown, Conversation, Turn } from './conversation';
 import { citedIds, splitCitations, type Source, type SourceBook } from './sources';
 import { weekRequest } from './week';
 
@@ -205,6 +205,55 @@ function SuggestionView({
   );
 }
 
+/** What Morgan changed in answering, each with Open and Undo. */
+function ChangesView({
+  changes,
+  onOpenPage,
+  onUndo,
+}: {
+  changes: ChangeShown[];
+  onOpenPage: (path: string) => void;
+  onUndo: (id: string) => void;
+}) {
+  return (
+    <ul className="ai-changes" aria-label="Changes Morgan made">
+      {changes.map((c) => (
+        <li key={c.id}>
+          <span className={c.undo === 'done' ? 'ai-change-undone' : undefined}>{c.summary}</span>
+          {c.undo === 'done' && <small> · Undone</small>}
+          {c.path !== null && c.undo !== 'done' && (
+            <button
+              type="button"
+              className="link"
+              onClick={() => {
+                if (c.path !== null) onOpenPage(c.path);
+              }}
+            >
+              Open
+            </button>
+          )}
+          {c.undo === 'ready' && (
+            <button
+              type="button"
+              className="link"
+              onClick={() => {
+                onUndo(c.id);
+              }}
+            >
+              Undo
+            </button>
+          )}
+          {c.problem !== null && (
+            <small className="notice" role="alert">
+              {c.problem}
+            </small>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function TurnView({
   turn,
   busy,
@@ -212,6 +261,7 @@ function TurnView({
   onOpen,
   onOpenPage,
   onInsert,
+  onUndo,
 }: {
   turn: Turn;
   busy: boolean;
@@ -219,6 +269,7 @@ function TurnView({
   onOpen: (s: Source) => void;
   onOpenPage: (path: string) => void;
   onInsert: (text: string) => void;
+  onUndo: (id: string) => void;
 }) {
   const cited = citedIds(turn.answer)
     .map((id) => book.get(id))
@@ -247,6 +298,9 @@ function TurnView({
         </p>
       )}
       {turn.answer !== '' && <Answer text={turn.answer} book={book} onOpen={onOpen} />}
+      {turn.changes.length > 0 && (
+        <ChangesView changes={turn.changes} onOpenPage={onOpenPage} onUndo={onUndo} />
+      )}
       {turn.error !== null && (
         <p className="notice" role="alert">
           {turn.error}
@@ -376,6 +430,9 @@ export function AskPanel({
               onOpen={open}
               onOpenPage={(path) => {
                 void ctx.app.open(path);
+              }}
+              onUndo={(id) => {
+                void conversation.undo(id);
               }}
               onInsert={(text) => {
                 if (!ctx.app.insertText(text)) ctx.app.notify('Open a page to insert the answer.');

@@ -111,6 +111,8 @@ architecture is in [SPEC.md](SPEC.md) and feature guides are in `docs/`.
 - [x] Page summary and Meetings options
 - [x] Writing step one: Morgan on pages, Summarise this page, Draft from my notes with library citations
 - [x] Writing step two: citation check with keys only from the library
+- [x] Morgan makes changes when asked: edit, add to and create pages, sections, rename, move, recycle (confirmed) and record fields, each with Open and Undo; setting to switch off
+- [ ] Morgan changes checked with a real API key on the PC
 - [x] Writing step three: outline page from a mind map
 - [x] Writing step four: meeting prep, action items to Tasks
 - [x] Writing step five: weekly summary

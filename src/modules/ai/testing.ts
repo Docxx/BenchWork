@@ -13,6 +13,10 @@ export interface FakeVault {
   ctx: ModuleContext;
   inserted: string[];
   opened: string[];
+  /** Paths the person agreed to recycle. */
+  recycled: string[];
+  /** Copies kept before changes, by path. */
+  snapshots: string[];
 }
 
 export function fakeVault(
@@ -24,6 +28,16 @@ export function fakeVault(
   const device = new Map<string, unknown>();
   const inserted: string[] = [];
   const opened: string[] = [];
+  const recycled: string[] = [];
+  const snapshots: string[] = [];
+  const move = (from: string, to: string) => {
+    for (const [path, text] of [...vault.entries()]) {
+      if (path === from || path.startsWith(`${from}/`)) {
+        vault.delete(path);
+        vault.set(to + path.slice(from.length), text);
+      }
+    }
+  };
   const ctx = {
     search: {
       query: (query: string) => {
@@ -66,6 +80,33 @@ export function fakeVault(
         return Promise.resolve();
       },
       ensureDir: () => Promise.resolve(),
+      keepSnapshot: (path: string) => {
+        snapshots.push(path);
+        return Promise.resolve();
+      },
+      // Records here are flat `key: value` lines, enough for the tests.
+      readRecord: (path: string) => {
+        const text = vault.get(path);
+        if (text === undefined) return Promise.resolve({ data: {}, error: 'missing' });
+        const data: Record<string, unknown> = {};
+        for (const line of text.split('\n')) {
+          const m = /^([\w-]+): (.*)$/.exec(line);
+          if (m?.[1] !== undefined) data[m[1]] = m[2];
+        }
+        return Promise.resolve({ data, error: null });
+      },
+      updateRecord: (path: string, changes: Record<string, unknown>) => {
+        const lines = (vault.get(path) ?? '').split('\n').filter(Boolean);
+        for (const [key, value] of Object.entries(changes)) {
+          const i = lines.findIndex((l) => l.startsWith(`${key}: `));
+          if (value === null) {
+            if (i >= 0) lines.splice(i, 1);
+          } else if (i >= 0) lines[i] = `${key}: ${JSON.stringify(value).replace(/^"|"$/g, '')}`;
+          else lines.push(`${key}: ${JSON.stringify(value).replace(/^"|"$/g, '')}`);
+        }
+        vault.set(path, lines.join('\n'));
+        return Promise.resolve();
+      },
       // Like the real one: a free file name in `folder`, without the folder.
       freeName: (folder: string, base: string, ext: string) => {
         let name = `${base}${ext}`;
@@ -84,6 +125,40 @@ export function fakeVault(
         ),
     },
     app: {
+      changePage: (path: string, change: (text: string) => string) => {
+        const current = vault.get(path);
+        if (current === undefined) return Promise.reject(new Error('Page is missing.'));
+        try {
+          vault.set(path, change(current));
+        } catch (err) {
+          return Promise.reject(err instanceof Error ? err : new Error(String(err)));
+        }
+        return Promise.resolve();
+      },
+      createPage: (folder: string, title: string, _type?: string, content?: { body?: string }) => {
+        const path = `${folder}/${title}.md`;
+        if (vault.has(path)) return Promise.resolve(null);
+        vault.set(path, `# ${title}\n\n${content?.body ?? ''}`);
+        return Promise.resolve(path);
+      },
+      createFolder: (folder: string, title: string) =>
+        Promise.resolve(folder ? `${folder}/${title}` : title),
+      renameItem: (path: string, title: string) => {
+        const folder = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
+        const to = `${folder ? folder + '/' : ''}${title}${path.endsWith('.md') ? '.md' : ''}`;
+        move(path, to);
+        return Promise.resolve(to);
+      },
+      moveItem: (path: string, folder: string) => {
+        const to = `${folder ? folder + '/' : ''}${path.split('/').pop() ?? path}`;
+        move(path, to);
+        return Promise.resolve(to);
+      },
+      askToRecycle: ({ path }: { path: string }) => {
+        recycled.push(path);
+        vault.delete(path);
+        return Promise.resolve(true);
+      },
       appendToPage: (path: string, markdown: string) => {
         const current = vault.get(path);
         if (current === undefined) return Promise.reject(new Error('Page is missing.'));
@@ -122,7 +197,7 @@ export function fakeVault(
       },
     },
   } as unknown as ModuleContext;
-  return { files: vault, stored, device, ctx, inserted, opened };
+  return { files: vault, stored, device, ctx, inserted, opened, recycled, snapshots };
 }
 
 type Block =

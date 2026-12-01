@@ -29,6 +29,7 @@ import {
   type AiSettings,
   type SettingsStore,
 } from './settings';
+import { buildChangeTools, CHANGE_TOOLS } from './changes';
 import { buildTools, readable } from './tools';
 
 /** The request the loop sends, without the parts the sender adds itself. */
@@ -42,7 +43,7 @@ export type Send = (
 ) => Promise<BetaMessage>;
 
 /** Most model calls for one question, so a confused loop cannot run up a bill. */
-export const MAX_STEPS = 12;
+export const MAX_STEPS = 20;
 
 export const SYSTEM = `You are Morgan, the assistant inside BenchWork, a research notebook. You answer questions from the person's own vault: their notes, lab records, protocols, meeting notes and literature notes.
 
@@ -51,7 +52,11 @@ How to work:
 - Every statement drawn from the vault must cite its source label in square brackets straight after it, such as [S2] or [S1, S4]. Only cite labels the tools gave you, and only for what that source says.
 - If the vault does not hold the answer, say so plainly. You may add general scientific knowledge where it helps, but say clearly that it is not from their notes.
 - Never invent results, dates, genotypes, stock numbers, quantities or references.
-- You cannot change files. When something should change, say what you suggest and the person will decide.
+- Change files only when the person asks you to do something, such as "add this to my notes", "tick off the PCR task" or "make a page for the meeting". Never change anything to answer a question. Read a page before you edit it, and change only what was asked.
+- After changing something, say briefly what you changed. The person sees each change with Undo.
+- If you have no tools to change files, say what you suggest and the person will decide.
+
+Pages are Markdown: tasks are lines such as "- [ ] Order fly food 📅 2026-12-02", ticked as "- [x]".
 
 Style: UK English. Plain, short paragraphs, and simple lists starting with "- " where they help. No headings, no tables, no em dashes. Keep answers as short as the question allows.`;
 
@@ -86,8 +91,20 @@ export interface Turn {
   answer: string;
   /** What the tools are doing, newest last, while the answer is worked out. */
   steps: string[];
+  /** What Morgan changed, in order, each with whether it can still be undone. */
+  changes: ChangeShown[];
   error: string | null;
   done: boolean;
+}
+
+export interface ChangeShown {
+  id: string;
+  summary: string;
+  /** The page or record to open, if there is one. */
+  path: string | null;
+  undo: 'ready' | 'done' | 'none';
+  /** Why an undo did not work, if it did not. */
+  problem: string | null;
 }
 
 export interface ConversationState {
@@ -128,6 +145,7 @@ export class Conversation {
   private history: BetaMessageParam[] = [];
   private book = new SourceBook();
   private abort: AbortController | null = null;
+  private readonly undos = new Map<string, () => Promise<void>>();
 
   constructor(
     private readonly ctx: ModuleContext,
@@ -160,8 +178,33 @@ export class Conversation {
     this.set({ turns });
   }
 
+  /**
+   * Undoes one of Morgan's changes. Undoing in reverse order works best, as
+   * a page may have been edited and then moved.
+   */
+  async undo(id: string): Promise<void> {
+    const undo = this.undos.get(id);
+    if (!undo) return;
+    let problem: string | null = null;
+    try {
+      await undo();
+      this.undos.delete(id);
+    } catch (err) {
+      problem = err instanceof Error ? err.message : String(err);
+    }
+    this.set({
+      turns: this.state.turns.map((turn) => ({
+        ...turn,
+        changes: turn.changes.map((c) =>
+          c.id === id ? { ...c, undo: problem === null ? 'done' : 'ready', problem } : c,
+        ),
+      })),
+    });
+  }
+
   /** Starts afresh. The previous conversation stays saved in its page. */
   reset(): void {
+    this.undos.clear();
     this.abort?.abort();
     this.history = [];
     this.book = new SourceBook();
@@ -227,6 +270,7 @@ export class Conversation {
           suggestion: null,
           answer: '',
           steps: [],
+          changes: [],
           error: null,
           done: false,
         },
@@ -304,6 +348,23 @@ export class Conversation {
     wanted?: AssistantRequest['answer'],
   ): Promise<{ text: string; handed: boolean; suggestion: AssistantSuggestion | null }> {
     const tools = buildTools(this.ctx, settings, this.book);
+    // Actions end in a suggestion; a question can change things when allowed.
+    if (settings.makeChanges && !wanted) {
+      const record = (summary: string, path: string | null, undo: (() => Promise<void>) | null) => {
+        const id = crypto.randomUUID();
+        if (undo) this.undos.set(id, undo);
+        const shown: ChangeShown = {
+          id,
+          summary,
+          path,
+          undo: undo ? 'ready' : 'none',
+          problem: null,
+        };
+        this.updateTurn({ changes: [...(this.state.turns.at(-1)?.changes ?? []), shown] });
+      };
+      for (const [name, tool] of buildChangeTools(this.ctx, settings, record))
+        tools.set(name, tool);
+    }
     const definitions: BetaTool[] = [...tools.values()].map((t) => t.definition);
     if (wanted) {
       definitions.push({
@@ -366,43 +427,51 @@ export class Conversation {
       const note = textOf(message.content);
       this.updateTurn({ answer: '' });
       const given: { input?: unknown; done: boolean } = { done: false };
-      const results = await Promise.all(
-        calls.map(async (call): Promise<BetaToolResultBlockParam> => {
-          const tool = tools.get(call.name);
-          const input =
-            call.input !== null && typeof call.input === 'object'
-              ? (call.input as Record<string, unknown>)
-              : {};
-          if (wanted && call.name === ANSWER_TOOL) {
-            given.input = call.input;
-            given.done = true;
-            return { type: 'tool_result', tool_use_id: call.id, content: 'Shown to the person.' };
-          }
-          if (!tool) {
-            return {
-              type: 'tool_result',
-              tool_use_id: call.id,
-              content: `No tool called ${call.name}.`,
-              is_error: true,
-            };
-          }
-          this.updateTurn({
-            steps: [...(this.state.turns.at(-1)?.steps ?? []), tool.describe(input)],
-          });
-          try {
-            return { type: 'tool_result', tool_use_id: call.id, content: await tool.run(input) };
-          } catch (err) {
-            this.book.rememberScope(settings);
-            const why = err instanceof Error ? err.message : String(err);
-            return {
-              type: 'tool_result',
-              tool_use_id: call.id,
-              content: `The tool failed: ${why}`,
-              is_error: true,
-            };
-          }
-        }),
-      );
+      const answer = async (call: (typeof calls)[number]): Promise<BetaToolResultBlockParam> => {
+        const tool = tools.get(call.name);
+        const input =
+          call.input !== null && typeof call.input === 'object'
+            ? (call.input as Record<string, unknown>)
+            : {};
+        if (wanted && call.name === ANSWER_TOOL) {
+          given.input = call.input;
+          given.done = true;
+          return { type: 'tool_result', tool_use_id: call.id, content: 'Shown to the person.' };
+        }
+        if (!tool) {
+          return {
+            type: 'tool_result',
+            tool_use_id: call.id,
+            content: `No tool called ${call.name}.`,
+            is_error: true,
+          };
+        }
+        this.updateTurn({
+          steps: [...(this.state.turns.at(-1)?.steps ?? []), tool.describe(input)],
+        });
+        try {
+          return { type: 'tool_result', tool_use_id: call.id, content: await tool.run(input) };
+        } catch (err) {
+          this.book.rememberScope(settings);
+          const why = err instanceof Error ? err.message : String(err);
+          return {
+            type: 'tool_result',
+            tool_use_id: call.id,
+            content: `The tool failed: ${why}`,
+            is_error: true,
+          };
+        }
+      };
+      // Reading runs side by side; changes go one at a time, in order.
+      const results: BetaToolResultBlockParam[] = [];
+      if (calls.some((call) => CHANGE_TOOLS.has(call.name))) {
+        for (const call of calls) {
+          signal.throwIfAborted();
+          results.push(await answer(call));
+        }
+      } else {
+        results.push(...(await Promise.all(calls.map(answer))));
+      }
       if (signal.aborted) throw new Error('Stopped.');
       this.history.push({ role: 'user', content: results });
       if (given.done && wanted) {
@@ -426,6 +495,10 @@ export class Conversation {
         ? `${turn.answer}\n\n(The answer was shown as a suggestion where it was asked for.)`.trim()
         : turn.answer;
     blocks.push(await this.linked(answer));
+    if (turn.changes.length > 0) {
+      blocks.push('', 'Changes:', '');
+      for (const c of turn.changes) blocks.push(`- ${c.summary}`);
+    }
     const cited = citedIds(turn.answer)
       .map((id) => this.book.get(id))
       .filter((s): s is Source => s !== undefined);

@@ -148,6 +148,66 @@ test('asks the vault a question and opens the note the answer came from', async 
   expect(await saved()).toMatch(/\[\[(Lab\/)?Toll readout\|S1\]\]/);
 });
 
+test('changes a page when asked, shows the change, and undoes it', async ({ page }) => {
+  let calls = 0;
+  const replies = [
+    sse([
+      {
+        tool: 'edit_page',
+        id: 'toolu_1',
+        input: {
+          path: 'Lab/Tasks.md',
+          old_text: '- [ ] Run the PCR',
+          new_text: '- [x] Run the PCR',
+        },
+      },
+    ]),
+    sse([{ text: 'Ticked off the PCR task.' }]),
+  ];
+  await page.route('https://api.anthropic.com/**', async (route: Route) => {
+    if (route.request().method() === 'OPTIONS') {
+      await route.fulfill({ status: 204, headers: CORS });
+      return;
+    }
+    calls += 1;
+    await route.fulfill({
+      status: 200,
+      headers: { ...CORS, 'content-type': 'text/event-stream' },
+      body: replies[calls - 1] ?? sse([{ text: 'No more replies.' }]),
+    });
+  });
+  await page.goto('/');
+  await page.evaluate(async () => {
+    const memory = window.__benchworkMemory;
+    if (!memory) throw new Error('Use the memory platform');
+    memory.addFolder('C:/Vault', {
+      '.benchwork/config.json': '{"version":1,"modules":{"ai":{"enabled":true}}}',
+      'Lab/Tasks.md': '# Tasks\n\n- [ ] Run the PCR\n- [ ] Pour gels\n',
+    });
+    await memory.secureWrite('ai.api-key', JSON.stringify('sk-ant-e2e'));
+    memory.queuePick('C:/Vault');
+  });
+  await page.getByRole('button', { name: 'Open vault', exact: true }).click();
+  const tree = page.getByRole('tree', { name: 'Notebooks' });
+  await tree.getByRole('treeitem', { name: 'Lab' }).click();
+  await tree.getByRole('treeitem', { name: 'Tasks' }).click();
+  await page.getByRole('tab', { name: 'Morgan' }).click();
+  const panel = page.getByRole('region', { name: 'Morgan' });
+  await panel.getByRole('textbox', { name: 'Question' }).fill('Tick off the PCR task');
+  await panel.getByRole('button', { name: 'Ask', exact: true }).click();
+
+  const changes = panel.getByRole('list', { name: 'Changes Morgan made' });
+  await expect(changes.getByText('Edited Tasks')).toBeVisible();
+  const file = () =>
+    page.evaluate(() => window.__benchworkMemory?.snapshot()['Lab/Tasks.md'] ?? '');
+  await expect.poll(file).toContain('- [x] Run the PCR');
+  await expect(page.locator('.page-editor input[type=checkbox]').first()).toBeChecked();
+
+  await changes.getByRole('button', { name: 'Undo' }).click();
+  await expect(changes.getByText('Undone')).toBeVisible();
+  await expect.poll(file).toContain('- [ ] Run the PCR');
+});
+
 test('turns handwriting into a lab note on that day’s page', async ({ page }) => {
   const sent: { body: { messages: { content: unknown }[]; tools?: { name: string }[] } }[] = [];
   const note = {

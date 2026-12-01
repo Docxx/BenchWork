@@ -19,10 +19,17 @@ describe('assistant settings', () => {
       model: 'claude-opus-5-5',
       privateFolders: [],
       monthlyLimit: 10,
+      makeChanges: true,
     });
     expect(
       parseSettings({ model: 'gpt', privateFolders: ['/Admin/', 3, 'Admin'], monthlyLimit: -1 }),
-    ).toEqual({ model: 'claude-opus-5-5', privateFolders: ['Admin'], monthlyLimit: 10 });
+    ).toEqual({
+      model: 'claude-opus-5-5',
+      privateFolders: ['Admin'],
+      monthlyLimit: 10,
+      makeChanges: true,
+    });
+    expect(parseSettings({ makeChanges: false }).makeChanges).toBe(false);
   });
 
   it('treats a folder and everything inside it as private, ignoring case', () => {

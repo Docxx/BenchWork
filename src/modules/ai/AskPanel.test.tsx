@@ -100,6 +100,7 @@ it('saves a key, a model, a limit and private folders', async () => {
     expect(await store.load()).toEqual({
       model: 'claude-sonnet-5-5',
       monthlyLimit: 25,
+      makeChanges: true,
       privateFolders: ['Admin'],
     });
   });

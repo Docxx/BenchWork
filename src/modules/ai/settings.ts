@@ -36,12 +36,15 @@ export interface AiSettings {
   privateFolders: string[];
   /** US dollars a month; questions stop once it is reached. 0 means no limit. */
   monthlyLimit: number;
+  /** Morgan makes changes when asked to, each with Undo, rather than only suggesting them. */
+  makeChanges: boolean;
 }
 
 export const DEFAULT_SETTINGS: AiSettings = {
   model: 'claude-opus-5-5',
   privateFolders: [],
   monthlyLimit: 10,
+  makeChanges: true,
 };
 
 /** Where conversations are saved, and a folder the assistant does not search. */
@@ -74,6 +77,8 @@ export function parseSettings(raw: unknown): AiSettings {
     model: isModel(value.model) ? value.model : DEFAULT_SETTINGS.model,
     privateFolders: [...new Set(folders.filter((f) => f !== ''))],
     monthlyLimit: Number.isFinite(limit) && limit >= 0 ? limit : DEFAULT_SETTINGS.monthlyLimit,
+    makeChanges:
+      typeof value.makeChanges === 'boolean' ? value.makeChanges : DEFAULT_SETTINGS.makeChanges,
   };
 }
 

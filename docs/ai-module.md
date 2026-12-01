@@ -12,7 +12,7 @@ in Settings > Modules, and switching it off leaves every file as it was.
 | Question             | Decided                                                                                                   |
 | -------------------- | --------------------------------------------------------------------------------------------------------- |
 | Where the model runs | A cloud model (Claude), on the PC and the tablet                                                          |
-| What it may change   | Nothing without asking: every change is a suggestion you accept or dismiss                                |
+| What it may change   | What you ask it to change, each with Undo (decided 1 Dec 2026); actions still end in suggestions          |
 | Jobs in scope        | Ask my vault, reading papers, bench and Fly Room, writing and planning                                    |
 | How it appears       | A side panel that opens on demand and knows the page, PDF or record you have open                         |
 | Conversations        | Always saved, one page each, in the `Morgan` folder                                                       |
@@ -28,9 +28,14 @@ in Settings > Modules, and switching it off leaves every file as it was.
 2. **Every answer shows its sources.** Each claim links to the page, the PDF page, the reference
    or the record it came from. When the vault holds nothing to back a claim, the answer says so
    plainly instead of filling the gap.
-3. **Suggest, never act.** Edits, new pages, tasks and filing are shown as suggestions with a
-   preview. Accepting one makes the change through the normal app, so undo and the recycle bin
-   work as usual.
+3. **Act when asked, with undo.** When you ask Morgan to do something ("tick off the PCR",
+   "make a page for Friday's meeting", "move my old notes to Archive"), it makes the change
+   through the normal app and shows it in the panel with **Open** and **Undo**. It never changes
+   anything just to answer a question. A copy of each page or record is kept in page history
+   before it changes, and recycling still asks first in BenchWork's own dialog. The setting
+   **Make changes when I ask** turns this off, and Morgan then only suggests. Actions offered by
+   modules (see below) still end in a suggestion you accept. Until 1 Dec 2026 this principle
+   was "Suggest, never act".
 4. **Private folders stay out.** Folders you mark private are never read, never searched and
    never sent. Receipts are private by default.
 5. **Hidden until used.** No AI buttons on pages until the module is on, and the panel stays
@@ -432,6 +437,14 @@ ctx.assistant.register({
 The AI module lists the registered tools to the model. Tools that change files never run
 directly: they return a suggestion, and the change happens when you accept it. With the AI
 module off, registering is harmless and nothing is called.
+
+Morgan's own changing tools, in the AI module and only while **Make changes when I ask** is on:
+`edit_page` (replace text found once), `append_to_page`, `create_page`, `create_section`,
+`rename_item`, `move_item` (through the core's `app.renameItem` and `app.moveItem`, which keep
+links working), `recycle_item` (through `app.askToRecycle`, so the person confirms) and
+`set_record_fields` (a record's fields, the old values kept for Undo). They run one at a time,
+refuse private folders and BenchWork's own files, and each records how to undo it. Undoing an
+edit puts back the earlier text only if the page has not changed since.
 
 First tools to offer:
 
