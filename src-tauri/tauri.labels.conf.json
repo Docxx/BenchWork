@@ -1,6 +1,6 @@
 {
   "productName": "BenchWork Labels",
-  "version": "0.30.3",
+  "version": "0.30.4",
   "identifier": "app.benchwork.labels",
   "build": {
     "frontendDist": "../dist-labels"
