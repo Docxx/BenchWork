@@ -1,7 +1,9 @@
 import { createElement } from 'react';
-import { Bug, Dna } from 'lucide-react';
+import { Bug, Dna, FlaskConical } from 'lucide-react';
 import { defineModule } from '@core/api';
 import { FlyToday } from './CrossesTab';
+import { ExperimentWidget } from './ExperimentWidget';
+import { checkOpen, experimentTool, experimentType, fillOpen } from './experimentWork';
 import { registerFlyTools } from './assistant';
 import { GeneData } from './genes';
 import { GenesWidget } from './GenesWidget';
@@ -89,6 +91,38 @@ export default defineModule({
                 .filter((s) => s.date >= from && s.date <= to)
                 .map((s) => ({ date: s.date, title: `${c.name}: ${s.title}`, path: c.path })),
             ),
+        );
+      },
+    });
+
+    // Experiment notes: the keys in Properties, the check beside the page,
+    // and what Morgan can look up. Notes stay hand-written Markdown; nothing
+    // here writes to one unless asked.
+    ctx.pageTypes.register(experimentType());
+    ctx.assistant.register(experimentTool(ctx));
+    ctx.views.registerWidget({
+      id: 'flyroom.experiment',
+      title: 'Experiment check',
+      icon: createElement(FlaskConical, { size: 17, strokeWidth: 1.75, 'aria-hidden': true }),
+      starts: { side: true },
+      render: (page) => createElement(ExperimentWidget, { ctx, store, page }),
+    });
+    ctx.commands.register({
+      id: 'flyroom.checkExperiment',
+      title: 'Check this experiment note',
+      run: async () => {
+        for (const line of await checkOpen(ctx, store.snapshot())) ctx.app.notify(line);
+      },
+    });
+    ctx.commands.register({
+      id: 'flyroom.fillExperiment',
+      title: 'Fill in this experiment note',
+      run: async () => {
+        const filled = await fillOpen(ctx, store.snapshot());
+        ctx.app.notify(
+          filled === 0
+            ? 'Nothing in this note to fill in.'
+            : `Filled in ${String(filled)} ${filled === 1 ? 'key' : 'keys'} from the note.`,
         );
       },
     });

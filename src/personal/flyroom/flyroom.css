@@ -1013,3 +1013,34 @@ button.fly-tag-filter[aria-pressed='true'] {
   color: var(--muted);
   font-size: 0.8em;
 }
+
+/* The experiment check, beside a note. */
+.fly-experiment-check h4 {
+  margin: 0.9rem 0 0.3rem;
+  font-size: 0.85em;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.fly-experiment-check ul {
+  margin: 0;
+  padding-left: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.9em;
+}
+.fly-finding-key {
+  font-family: var(--mono, monospace);
+  font-size: 0.85em;
+  color: var(--muted);
+}
+.fly-finding-problem {
+  border-left: 2px solid var(--section-red);
+  padding-left: 0.4rem;
+  list-style: none;
+  margin-left: -1rem;
+}
+.fly-finding-gap {
+  color: var(--muted);
+}

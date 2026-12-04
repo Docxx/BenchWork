@@ -18,6 +18,11 @@ architecture is in [SPEC.md](SPEC.md) and feature guides are in `docs/`.
 - [ ] Checked on the PC: no title bar, resizing the window, papers fetched, Word opened
 - [ ] Checked on the tablet: widgets, themes and the planner with the pen
 
+## Experiment notes (0.30.5)
+
+- [x] A schema for hand-written experiment notes: frontmatter keys, groups read from the Work Done table, and a check that runs on demand
+- [ ] Ray's review of the keys and the check against a month of real notes
+
 ## Research workflow additions requested 31 October 2026 (0.12.0)
 
 - [ ] Real tablet and week-of-lab-work acceptance check for the connected workflow
