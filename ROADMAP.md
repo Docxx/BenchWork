@@ -112,6 +112,7 @@ architecture is in [SPEC.md](SPEC.md) and feature guides are in `docs/`.
 - [x] Paper to mind map: summary, findings and figures suggested on the right branches
 - [x] Reading and bench tools and options: PDF summaries, what my notes say, Fly room, References and Protocol Runner tools, check a cross, stocks for a line plan, compare runs, branches from my notes
 - [x] Evidence Shelf and comparing papers with Morgan (step five)
+- [x] Draft a reading note from a PDF: findings and methods, lines worth quoting, and relevance to my work, ticked and added to the paper's literature note
 - [x] Page summary and Meetings options
 - [x] Writing step one: Morgan on pages, Summarise this page, Draft from my notes with library citations
 - [x] Writing step two: citation check with keys only from the library

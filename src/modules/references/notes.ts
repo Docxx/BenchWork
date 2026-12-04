@@ -35,6 +35,8 @@ export function referenceType(library: LibraryState): PageTypeSpec {
       { key: 'year', label: 'Year', kind: 'text' },
       { key: 'journal', label: 'Journal', kind: 'text' },
       { key: 'doi', label: 'DOI', kind: 'text' },
+      { key: 'pdf', label: 'Paper PDF', kind: 'link' },
+      { key: 'subjects', label: 'Subjects', kind: 'list' },
     ],
     create: ({ title }) => noteContent(library.refs.get(title), title),
   };

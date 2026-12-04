@@ -79,6 +79,19 @@ Built in phase two step five, on the PDF reader (from References):
 - **Compare with another paper:** choose a second PDF from the reading library; both go to
   Morgan, which compares what each asked, methods, where they agree and disagree, and what it
   means for the person's work, with pages. The answer stays in the panel.
+- **Draft a reading note:** Morgan reads the paper and gives back a draft in three parts:
+  findings and methods (question, method, result, caveat), the lines worth quoting with their
+  pages, and how it bears on the person's own work, which it works out by searching the vault
+  first. The panel lists every part to tick, and **Add to the literature note** adds the ticked
+  ones to the paper's literature note in `references/`, under a dated `## Reading note draft`
+  heading of its own. Nothing already written is changed, and the note is made from the library
+  reference if it does not exist yet. The relevance section says in the note that it is Morgan's
+  reading and not the paper's claim, and the panel asks for the quotes to be checked against
+  the pages.
+- The note records the paper it was drafted from in its own properties (`pdf` and
+  `pdfSha256`), so a literature note and its PDF are linked in the vault itself rather than
+  only by their names. A PDF with no citation key yet is matched to a reference by tapping one
+  from the library, and that link is kept.
 - Citations from the API's document blocks (quotes checked against the PDF) are not used yet:
   Morgan quotes in its own answer, and the note asks the person to check it.
 - **Add a paper to a mind map:** a summary, the main findings and the figures, placed on the

@@ -1104,3 +1104,77 @@ test('offers nothing from Morgan on a page in a private folder', async ({ page }
   await expect(page.locator('.assistant-action')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'More from Morgan' })).toHaveCount(0);
 });
+
+test('drafts a reading note into the literature note, only the parts ticked', async ({ page }) => {
+  const draft = {
+    question: 'Does fat body Toll drive the systemic response?',
+    method: 'daGS driver with UAS-Tl.10b, RU486 fed to adults.',
+    result: 'Drs rose within six hours.',
+    caveat: 'One driver only, and no IMD control.',
+    quotes: [{ quote: 'Drs-GFP rose by six hours.', page: 1, why: 'the timing' }],
+    relevance: ['Supports feeding RU486 to adults rather than larvae.'],
+    subjects: ['Toll pathway'],
+  };
+  await page.route('https://api.anthropic.com/**', async (route: Route) => {
+    if (route.request().method() === 'OPTIONS') {
+      await route.fulfill({ status: 204, headers: CORS });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      headers: { ...CORS, 'content-type': 'text/event-stream' },
+      body: sse([{ tool: 'give_answer', id: 'toolu_1', input: draft }]),
+    });
+  });
+
+  await page.goto('/');
+  await page.evaluate(async () => {
+    const memory = window.__benchworkMemory;
+    if (!memory) throw new Error('Use the memory platform');
+    memory.addFolder('C:/Vault', {
+      '.benchwork/config.json':
+        '{"version":1,"modules":{"ai":{"enabled":true},"handwriting":{"enabled":true},"references":{"enabled":true}}}',
+      '.benchwork/modules/references/pdf-citations.json':
+        '{"Papers/Toll reporter.pdf":"smith2019toll"}',
+      'references/smith2019toll.md':
+        '---\ncitekey: smith2019toll\n---\n\n# Toll signalling\n\n## Notes\n\nMy own line, kept as it is.\n',
+      'Papers/Toll reporter.pdf': [
+        '%PDF-1.4',
+        '1 0 obj <</Type /Catalog /Pages 2 0 R>> endobj',
+        '2 0 obj <</Type /Pages /Kids [3 0 R] /Count 1>> endobj',
+        '3 0 obj <</Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R>> endobj',
+        '4 0 obj <</Length 27>> stream',
+        '0 0 1 rg 50 50 100 100 re f',
+        'endstream endobj',
+        'trailer <</Root 1 0 R>>',
+        '%%EOF',
+      ].join('\n'),
+    });
+    await memory.secureWrite('ai.api-key', JSON.stringify('sk-ant-e2e'));
+    memory.queuePick('C:/Vault');
+  });
+  await page.getByRole('button', { name: 'Open vault', exact: true }).click();
+  const tree = page.getByRole('tree', { name: 'Notebooks' });
+  await tree.getByRole('treeitem', { name: 'Papers' }).click();
+  await tree.getByRole('treeitem', { name: /Toll reporter/ }).click();
+
+  const reading = page.getByRole('toolbar', { name: 'Reading' });
+  await reading.getByRole('button', { name: /More from Morgan/ }).click();
+  await page.getByRole('menuitem', { name: 'Draft a reading note' }).click();
+
+  const suggestion = page.getByRole('region', { name: 'Suggestion' });
+  await suggestion.getByRole('checkbox', { name: /Caveat: One driver only/ }).uncheck();
+  await suggestion.getByRole('button', { name: 'Add to the literature note' }).click();
+  await expect(suggestion.getByText(/Done: Add to the literature note/)).toBeVisible();
+
+  const note = await page.evaluate(
+    () => window.__benchworkMemory?.snapshot()['references/smith2019toll.md'],
+  );
+  expect(note).toContain('My own line, kept as it is.');
+  expect(note).toContain('### Findings and methods');
+  expect(note).toContain('**Result.** Drs rose within six hours.');
+  expect(note).not.toContain('One driver only');
+  expect(note).toContain('[[Papers/Toll reporter.pdf#page=1|p. 1]]');
+  expect(note).toContain('### Relevance to my work');
+  expect(note).toContain('pdf: "[[Papers/Toll reporter.pdf]]"');
+});
