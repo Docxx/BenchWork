@@ -17,6 +17,22 @@ export type StockStatus = (typeof STOCK_STATUSES)[number];
 export const CROSS_STATUSES = ['Planned', 'Set up', 'Collecting', 'Done', 'Failed'] as const;
 export type CrossStatus = (typeof CROSS_STATUSES)[number];
 
+/**
+ * What a line is kept for. The same words the fly lines index is grouped
+ * under, so the index can be built from the stocks rather than written
+ * beside them.
+ */
+export const STOCK_ROLES = [
+  'Driver',
+  'Reporter',
+  'Effector',
+  'Mutant',
+  'Balancer',
+  'Control',
+  'Other',
+] as const;
+export type StockRole = (typeof STOCK_ROLES)[number];
+
 export interface Stock {
   path: string;
   /** Its name, as `[[name]]` links to it. */
@@ -31,6 +47,34 @@ export interface Stock {
   established: string;
   /** Alleles that kill in two copies, besides the usual markers. */
   lethal: string[];
+  /**
+   * What this line's transgenes show, such as `w+mC`. Two lines marked the
+   * same cannot be told apart by that marker, which the scheme designer
+   * says outright rather than letting it be assumed.
+   */
+  marks: string[];
+  /** What the line is kept for, and the heading it appears under in the index. */
+  role: StockRole;
+  /** The immune or signalling pathways it reports on or acts in, such as Toll or Imd. */
+  pathway: string[];
+  /** What switches it on, such as `RU486 200 µg/mL, 24 h` or `29 °C`. */
+  induction: string;
+  /** What is seen when it is on, such as `Systemic GFP`. */
+  readout: string;
+  /** Other names it goes by, such as `ElavGS`, so a note naming it still finds it. */
+  aka: string[];
+  /** How many vials are being kept, or null when it has not been counted. */
+  vials: number | null;
+  /** `YYYY-MM-DD` the quarantine ends, or empty. */
+  quarantineUntil: string;
+  /** `YYYY-MM-DD` the record was last checked against the vials, or empty. */
+  checked: string;
+  /**
+   * Facts taken on trust rather than checked, such as `chromosome`. Kept as
+   * a field so the record says plainly what is unconfirmed, instead of
+   * burying "verify if needed" in the notes.
+   */
+  assumed: string[];
   /** A FlyBase ID such as FBst0093769, or empty. */
   flybase: string;
   /** Projects and the like, for finding stocks together. */
@@ -100,6 +144,8 @@ export function nameOf(path: string, kind: string): string {
 
 export function readStock(path: string, data: Record<string, unknown>): Stock {
   const every = Number(text(data['flipEvery']));
+  const vialText = text(data['vials']);
+  const vials = vialText === '' ? NaN : Number(vialText);
   return {
     path,
     name: nameOf(path, STOCK_KIND),
@@ -110,6 +156,16 @@ export function readStock(path: string, data: Record<string, unknown>): Stock {
     status: oneOf(data['status'], STOCK_STATUSES, 'Healthy'),
     established: text(data['established']).slice(0, 10),
     lethal: list(data['lethal']),
+    marks: list(data['marks']),
+    role: oneOf(data['role'], STOCK_ROLES, 'Other'),
+    pathway: list(data['pathway']),
+    induction: text(data['induction']),
+    readout: text(data['readout']),
+    aka: list(data['aka']),
+    vials: Number.isFinite(vials) && vials >= 0 ? Math.round(vials) : null,
+    quarantineUntil: text(data['quarantineUntil']).slice(0, 10),
+    checked: text(data['checked']).slice(0, 10),
+    assumed: list(data['assumed']),
     flybase: text(data['flybase']),
     tags: list(data['tags']),
     flipEvery: Number.isFinite(every) && every > 0 ? Math.round(every) : null,
@@ -229,6 +285,7 @@ const COLUMNS: Record<string, readonly string[]> = {
     'id',
   ],
   location: ['location', 'stock room', 'room', 'where', 'rack'],
+  vials: ['vials', 'vial count', 'number of vials', 'bottles', 'tubes'],
   status: ['status', 'health'],
   established: ['date added', 'date established', 'established', 'added', 'date', 'created'],
   notes: ['notes', 'comment', 'comments', 'description'],
@@ -335,6 +392,10 @@ export function stocksFromCsv(input: string): ImportedStock[] {
     const name = safeName(get('name') || (split ? get('genotype') : '') || genotype);
     if (name === '') continue;
     const data: Record<string, unknown> = { genotype };
+    const vials = Number(get('vials'));
+    if (get('vials') !== '' && Number.isFinite(vials) && vials >= 0) {
+      data['vials'] = Math.round(vials);
+    }
     for (const field of ['source', 'number', 'location', 'notes'] as const) {
       const v = get(field);
       if (v !== '' && !/^(n\/a|unknown|-)$/i.test(v)) data[field] = v;
