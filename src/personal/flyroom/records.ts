@@ -31,6 +31,12 @@ export interface Stock {
   established: string;
   /** Alleles that kill in two copies, besides the usual markers. */
   lethal: string[];
+  /**
+   * What this line's transgenes show, such as `w+mC`. Two lines marked the
+   * same cannot be told apart by that marker, which the scheme designer
+   * says outright rather than letting it be assumed.
+   */
+  marks: string[];
   /** A FlyBase ID such as FBst0093769, or empty. */
   flybase: string;
   /** Projects and the like, for finding stocks together. */
@@ -110,6 +116,7 @@ export function readStock(path: string, data: Record<string, unknown>): Stock {
     status: oneOf(data['status'], STOCK_STATUSES, 'Healthy'),
     established: text(data['established']).slice(0, 10),
     lethal: list(data['lethal']),
+    marks: list(data['marks']),
     flybase: text(data['flybase']),
     tags: list(data['tags']),
     flipEvery: Number.isFinite(every) && every > 0 ? Math.round(every) : null,

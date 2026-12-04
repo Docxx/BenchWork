@@ -10,7 +10,8 @@ leave both out entirely. Switch it on in Settings > Modules.
 Each stock is a small file, such as `Fly room/Stocks/w1118.flystock.yaml`. Fly stocks made by
 the Inventory module are the same kind and show here too. A stock has its genotype, source and
 stock number, where it is kept, its status (Healthy, Quarantine, Weak or Dead), when it was
-established, alleles that kill in two copies, and how often it is flipped.
+established, alleles that kill in two copies, what its transgenes show (such as `w+mC`), and how
+often it is flipped.
 
 Genotypes are written chromosome by chromosome, `X ; 2 ; 3 ; 4`, with a slash between a
 chromosome's two copies: `w ; Sco/CyO ; TM3/TM6 ; +`. One entry means both copies are the same.
@@ -43,6 +44,57 @@ modelled.
 
 From any kind of progeny: track a cross for it, cross it on (it becomes a parent in the
 planner), or save it as a new stock.
+
+## Design a scheme
+
+Design a scheme works out how to get from the stocks in the collection to a line, generation by
+generation. There are two ways in.
+
+**Two lines.** Choose two stocks and it says whether what they carry can assort freely or has to
+be recombined onto one chromosome, which chromosome each line puts something on, and which of
+the two has to supply the virgins. An allele on the X reaches sons only through their mother, so
+the cross has to go responder virgins by driver males; the other way round no son carries it.
+
+**A target genotype.** Type the genotype wanted, X ; 2 ; 3 ; 4, and it searches the collection
+for routes to it, shortest first. A stock only takes part if it carries something wanted, a
+balancer or a dominant marker. If no stock carries a needed allele, it says which to order
+rather than inventing a route.
+
+Either way each step comes back with the cross, the flies to keep, and the markers to score:
+what to keep, what to discard, and whether virgins, males or both are wanted. Every cross is
+worked out with the same engine as the Cross planner, so the two can never disagree.
+
+A step is marked **By sight** when the markers alone pick the right flies out. Where they
+cannot, the step is marked with what can settle it instead:
+
+- a **progeny test** when both classes carry the same allele and only the dose differs, which
+  single pairs settle;
+- **PCR** when an allele carries no marker that can be seen at that step, naming the allele and
+  the sibling class it cannot be told from.
+
+Alleles with no visible marker are followed through the balancer on the other copy for as long
+as that works. A transgene's own marker is only used where a stock says what it shows (Transgenes
+show, such as `w+mC`): two lines marked the same cannot be told apart by that marker, and the
+scheme says so rather than leaving it to be assumed.
+
+Two alleles wanted on one copy of a chromosome cannot assort, so the scheme adds a recombination
+screen instead of a cross: make a female carrying one on each copy, balance her recombinant
+chromosomes, and establish single lines. The screen is blind when neither insertion shows a
+marker, so each line is confirmed by PCR. The recombination rate can be set; from it the scheme
+gives the lines to screen for a 95% chance of one recombinant, which is 29 lines at 10% and 299
+at 1%.
+
+Routes are offered with the one that can be scored by sight first, since a blind screen costs
+single pairs, PCR and the vials that come back empty. Each route shows its generations and how
+many steps cannot be scored by sight, so a shorter route with a screen can be weighed against a
+longer one without.
+
+**Save as a line plan** writes the scheme into Transgenic lines as a plan with one step per
+generation, the flies to collect, and the selection key and any PCR in each step's reason. From
+there it is tracked, scheduled and exported like any other plan. Morgan can design a scheme
+too, and **Explain the genetics** on a line plan explains one step by step.
+
+Recombination itself is not modelled, and the 4th chromosome does not recombine.
 
 ## Crosses
 

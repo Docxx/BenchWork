@@ -201,6 +201,7 @@ function StockCard({
   add('Tags', stock.tags.join(', '), stock.tags.length > 0);
   add('Established', dayLabel(stock.established), stock.established !== '');
   add('Lethal in two copies', stock.lethal.join('; '), stock.lethal.length > 0);
+  add('Transgenes show', stock.marks.join(', '), stock.marks.length > 0);
   add(
     'Flipping',
     `Every ${String(stock.flipEvery)} days${stock.lastFlipped !== '' ? `, last ${dayLabel(stock.lastFlipped)}` : ''}`,
@@ -513,6 +514,22 @@ export function StockEditor({
               onSave={(v) => {
                 save(
                   'lethal',
+                  v === ''
+                    ? ''
+                    : v
+                        .split(/[;,]/)
+                        .map((x) => x.trim())
+                        .filter(Boolean),
+                );
+              }}
+            />
+            <Saved
+              label="Transgenes show"
+              value={stock.marks.join('; ')}
+              hint="w+mC"
+              onSave={(v) => {
+                save(
+                  'marks',
                   v === ''
                     ? ''
                     : v

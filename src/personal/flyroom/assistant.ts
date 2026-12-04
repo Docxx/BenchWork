@@ -10,6 +10,7 @@ import type {
   ModuleContext,
 } from '@core/api';
 import { cross, formatGenotype, parseGenotype, percent } from './genetics';
+import { combine, describeScheme, designScheme, isScheme } from './scheme';
 import { scheduleLine } from './lines';
 import type { Cross, Stock } from './records';
 import { addDays, steps } from './schedule';
@@ -288,6 +289,66 @@ export function flyTools(ctx: ModuleContext, store: FlyStore): AssistantToolSpec
         return Promise.resolve(result(text, lines));
       },
     },
+    {
+      id: 'flyroom.designScheme',
+      title: 'Design a cross scheme',
+      description:
+        'Works out how to get from the fly stocks in the collection to a target genotype, or how to put two lines together. Give either a target genotype, or two stock names. It gives the generations, each cross, the markers to score at every step, the steps no marker can settle (with the PCR or progeny test needed), and whether the two alleles have to be recombined onto one chromosome instead of assorting. Use it for "can I combine these two lines", "how many generations would this take" or "why does this need a recombination screen".',
+      input: {
+        target: {
+          type: 'string',
+          description:
+            'The target genotype, such as "UAS-Tl.10b ; UAS-PGRP-LC.a". Leave out when giving two lines.',
+        },
+        first_line: { type: 'string', description: 'A stock name or number to combine.' },
+        second_line: { type: 'string', description: 'The other stock name or number.' },
+        temperature: { type: 'number', description: 'Degrees, 18, 25 or 29. Default 25.' },
+      },
+      run: (input) => {
+        const { stocks, settings } = snap();
+        const options = {
+          markers: settings.markers,
+          timings: settings.timings,
+          temperature: numberInput(input, 'temperature', 25),
+        };
+        const named = (query: string) =>
+          query.trim() === '' ? undefined : (findStocks(stocks, query)[0] ?? undefined);
+        const a = named(stringInput(input, 'first_line'));
+        const b = named(stringInput(input, 'second_line'));
+        const target = stringInput(input, 'target');
+
+        if (a && b) {
+          const found = combine(a, b, stocks, options);
+          const lines = [
+            found.route === 'assortment'
+              ? `${a.name} and ${b.name} assort freely.`
+              : `${a.name} and ${b.name} need a recombination screen.`,
+            found.why,
+            ...(found.reverse ? [`Cross this way round: ${found.reverse.why}`] : []),
+            ...found.notes,
+            '',
+            isScheme(found.scheme) ? describeScheme(found.scheme) : found.scheme.reason,
+          ];
+          return Promise.resolve(result(lines.join('\n'), [a, b]));
+        }
+        if (target === '')
+          return Promise.resolve({
+            text: 'Give a target genotype, or two stock names to put together.',
+          });
+        const scheme = designScheme(target, stocks, options);
+        if (!isScheme(scheme)) return Promise.resolve({ text: scheme.reason });
+        const others =
+          scheme.alternatives.length > 0
+            ? `\n\nOther routes: ${scheme.alternatives
+                .map(
+                  (r) =>
+                    `${String(r.generations)} generations with ${String(r.confirmations)} step(s) that cannot be scored by sight`,
+                )
+                .join('; ')}.`
+            : '';
+        return Promise.resolve({ text: describeScheme(scheme) + others });
+      },
+    },
   ];
 }
 
@@ -310,6 +371,24 @@ export function flyActions(store: FlyStore): AssistantActionSpec[] {
             crossSummary(found, store.snapshot().settings.timings),
             '',
             "Work out the cross with the tools, using the parents' stocks where they are named. Say whether it gives the flies wanted, and how to pick them out by their markers. Flag any problems, with the reason: a balancer or marker that cannot be followed, a lethal combination, a transgene or allele on a different chromosome than in the stock records, or timing. If it looks right, say so briefly. Do not change anything; say what you suggest.",
+          ].join('\n'),
+        };
+      },
+    },
+    {
+      id: 'flyroom.explainScheme',
+      label: 'Explain the genetics',
+      where: 'flyline',
+      shows: (target) => target.path.toLowerCase().endsWith('.flyline.yaml'),
+      ask(target) {
+        const plan = store.snapshot().lines.find((l) => l.path === target.path);
+        if (!plan) throw new Error('This line plan could not be found.');
+        return {
+          brief: `Explain the genetics of "${plan.name}".`,
+          question: [
+            `Explain the genetics of my transgenic line plan "${plan.name}" in plain words.`,
+            '',
+            'Read the plan with the line plan tool, then run the cross scheme tool on the same target so you are working from the engine and not from memory. Go generation by generation: what each cross is for, which marker picks the right flies out, and why. Say plainly at each step whether a marker settles it or whether only PCR or a progeny test can, and why the marker runs out. If two alleles are on the same chromosome, say that a recombination screen is unavoidable and roughly how many lines that means. Point out anything in the plan that the engine disagrees with, with the reason. Do not change anything.',
           ].join('\n'),
         };
       },
