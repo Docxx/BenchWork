@@ -444,3 +444,123 @@ test('a stock card shows its centre, FlyBase and reference, and several stocks l
   expect(batch).toContain('Myd88-KO-CyO');
   expect(batch).toContain('elav-Gal4; tub-Gal80ts');
 });
+
+/**
+ * Check records: run when asked, it finds one line entered twice, a line
+ * the hand-written index names with no record, and a pathway the index and
+ * the record disagree about. Then the fly lines page is built from the
+ * stocks, so the index stops being a second place for the same facts.
+ */
+const INDEX_PAGE = [
+  '---',
+  'title: Fly Lines',
+  'tags: ["#index"]',
+  '---',
+  '',
+  '# Fly Lines',
+  '',
+  '## Reporters / Effectors',
+  '',
+  '| Line | Pathway | Readout |',
+  '|------|---------|---------|',
+  '| **UAS-PGRP-LE** | Toll activator | Overexpressed immune receptor |',
+  '',
+  '## Controls',
+  '',
+  '| Line | Purpose |',
+  '|------|---------|',
+  '| **OreR** (Oregon-R) | Wildtype reference, no transgenes |',
+  '',
+].join('\n');
+
+const STOCKS: Record<string, string> = {
+  'Fly room/Stocks/GS-Atpalpha.flystock.yaml': [
+    'genotype: w ; P{Switch2}Atpalpha[GSG3285-1] ; + ; +',
+    'source: Bloomington',
+    'number: "59948"',
+    'role: Driver',
+    'status: Healthy',
+    'location: Rack B',
+    'vials: 3',
+    'flipEvery: 14',
+    'code: AAAA1111',
+    '',
+  ].join('\n'),
+  'Fly room/Stocks/Switch2-Atpalpha.flystock.yaml': [
+    'genotype: w ; P{Switch2}Atpalpha[GSG3285-1] ; + ; +',
+    'source: Bloomington',
+    'number: "59948"',
+    'role: Driver',
+    'status: Healthy',
+    'location: Rack B',
+    'vials: 2',
+    'flipEvery: 14',
+    'code: BBBB2222',
+    '',
+  ].join('\n'),
+  'Fly room/Stocks/UAS-PGRP-LE.flystock.yaml': [
+    'genotype: y w ; P{UAS-PGRP-LE} ; + ; +',
+    'role: Effector',
+    'pathway: Imd',
+    'marks: w+mC',
+    'status: Healthy',
+    'location: Rack A',
+    'vials: 4',
+    'flipEvery: 14',
+    'code: CCCC3333',
+    '',
+  ].join('\n'),
+};
+
+test('checks the records when asked, and builds the fly lines page from them', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(
+    (stocks) => {
+      const memory = window.__benchworkMemory;
+      if (!memory) throw new Error('Run Playwright with VITE_PLATFORM=memory');
+      memory.addFolder('C:/Records', {
+        '.benchwork/config.json': JSON.stringify({
+          version: 1,
+          modules: { flyroom: { enabled: true } },
+        }),
+        ...stocks,
+      });
+      memory.queuePick('C:/Records');
+    },
+    { ...STOCKS, 'Lab Notes/Fly Lines.md': INDEX_PAGE },
+  );
+  await page.getByRole('button', { name: 'Open vault' }).click();
+  await page.getByRole('button', { name: 'Fly room', exact: true }).first().click();
+
+  const view = page.locator('.fly-view');
+  await view.getByRole('tab', { name: 'Check records' }).click();
+  const check = view.getByRole('region', { name: 'Check records' });
+  // Nothing has run yet: no findings until it is asked.
+  await expect(check.locator('.fly-finding')).toHaveCount(0);
+
+  await check.getByRole('button', { name: 'Check records', exact: true }).click();
+  await expect(check.getByRole('status').first()).toContainText('to look at');
+  const problems = check.locator('.fly-findings').filter({ hasText: 'Wrong or contradictory' });
+  await expect(problems.locator('.fly-finding')).toHaveCount(3);
+  await expect(problems).toContainText('2 stocks for bloomington 59948');
+  await expect(problems).toContainText('No stock record for OreR');
+  await expect(problems).toContainText('UAS-PGRP-LE: pathway says two different things');
+
+  // A mechanical fix is offered and applied; the genotype is never touched.
+  const unchecked = check
+    .locator('.fly-finding')
+    .filter({ hasText: 'UAS-PGRP-LE has never been checked' });
+  await unchecked.getByRole('button', { name: 'Checked today' }).click();
+  await expect(unchecked.getByRole('status')).toHaveText('Done');
+  await expect
+    .poll(() => file(page, 'Fly room/Stocks/UAS-PGRP-LE.flystock.yaml'))
+    .toContain('checked:');
+
+  await check.getByRole('button', { name: 'Build the fly lines page' }).click();
+  await expect.poll(() => file(page, 'Fly room/Fly lines.md')).toContain('## Drivers');
+  const built = (await file(page, 'Fly room/Fly lines.md')) ?? '';
+  expect(built).toContain('[[UAS-PGRP-LE]]');
+  expect(built).toContain('Imd');
+  // The hand-written page is left exactly as it was.
+  expect(await file(page, 'Lab Notes/Fly Lines.md')).toBe(INDEX_PAGE);
+});
