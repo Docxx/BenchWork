@@ -120,8 +120,8 @@ architecture is in [SPEC.md](SPEC.md) and feature guides are in `docs/`.
 - [x] Writing step three: outline page from a mind map
 - [x] Writing step four: meeting prep, action items to Tasks
 - [x] Writing step five: weekly summary
-- [ ] Biology step one: cross scheme search, from stocks to a target genotype (Fly room, code only)
-- [ ] Biology step two: Design a scheme tab, save as a line plan, Morgan explains a scheme
+- [x] Biology step one: cross scheme search, from stocks to a target genotype (Fly room, code only)
+- [x] Biology step two: Design a scheme tab, save as a line plan, Morgan explains a scheme
 - [x] Biology step three: gene data (fly genes, Alliance orthologs and diseases), kept for a month, and Morgan's orthologs tool
 - [x] Biology step four: Genes widget beside pages, with Add to page
 - [x] Biology step five: spaced repetition in Study Arcade, Cards due today, Make flashcards with Morgan

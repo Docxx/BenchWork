@@ -1013,3 +1013,131 @@ button.fly-tag-filter[aria-pressed='true'] {
   color: var(--muted);
   font-size: 0.8em;
 }
+
+/* Design a scheme: the verdict on two lines, then the route generation by
+   generation, with the steps no marker can settle marked. */
+.fly-scheme {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.fly-scheme-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: end;
+}
+
+.fly-scheme-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.85rem;
+  color: var(--text-muted, inherit);
+}
+
+.fly-scheme-form input[type='number'] {
+  width: 6rem;
+}
+
+.fly-scheme-verdict {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius, 6px);
+  background: var(--surface-2, transparent);
+}
+
+.fly-scheme-verdict.warn {
+  border-left-color: var(--warning, #b8860b);
+}
+
+.fly-scheme-verdict h3 {
+  margin: 0 0 0.35rem;
+  font-size: 1rem;
+}
+
+.fly-scheme-verdict p {
+  margin: 0.35rem 0;
+}
+
+.fly-scheme-verdict table {
+  margin-top: 0.6rem;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.fly-scheme-verdict th,
+.fly-scheme-verdict td {
+  padding: 0.2rem 0.7rem 0.2rem 0;
+  text-align: left;
+  vertical-align: top;
+}
+
+.fly-scheme-verdict tr.clash td,
+.fly-scheme-verdict tr.clash th {
+  color: var(--warning, #b8860b);
+  font-weight: 600;
+}
+
+.fly-scheme-summary {
+  margin: 0;
+}
+
+.fly-scheme-target {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.fly-scheme-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fly-scheme-steps > li {
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius, 6px);
+}
+
+.fly-scheme-steps h4 {
+  margin: 0 0 0.4rem;
+  font-size: 0.95rem;
+}
+
+.fly-scheme-cross,
+.fly-scheme-keep {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.25rem 0;
+  flex-wrap: wrap;
+}
+
+.fly-scheme-key {
+  margin: 0.35rem 0 0;
+}
+
+.fly-scheme-key .fly-tag.warn {
+  background: var(--warning, #b8860b);
+}
+
+.fly-scheme-steps > li.fly-scheme-screen {
+  border-left: 3px solid var(--warning, #b8860b);
+}
+
+.fly-scheme-words pre {
+  overflow-x: auto;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius, 6px);
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+}

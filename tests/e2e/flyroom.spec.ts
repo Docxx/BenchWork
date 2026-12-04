@@ -444,3 +444,67 @@ test('a stock card shows its centre, FlyBase and reference, and several stocks l
   expect(batch).toContain('Myd88-KO-CyO');
   expect(batch).toContain('elav-Gal4; tub-Gal80ts');
 });
+
+test('designs a scheme from two lines, and saves it as a line plan', async ({ page }) => {
+  // The real dual-pathway responder build: an X insertion and a chromosome 2
+  // insertion, both marked w+mC, plus the chromosome 2 line that collides.
+  const stocks: [string, string, string][] = [
+    ['Tl.10b', 'y w P-UAS-Tl.10b-11', 'w+mC'],
+    ['LC.a', 'y w ; UAS-PGRP-LC.a', 'w+mC'],
+    ['Rel.His6', 'w ; UAS-Rel.His6 ; l(3)x/TM3', 'w+mC'],
+    ['Bal', '+ ; Sco/CyO ; TM3/TM6', ''],
+  ];
+  await page.evaluate(async (rows) => {
+    const memory = window.__benchworkMemory;
+    await memory?.ensureDir('Fly room/Stocks');
+    for (const [name, genotype, marks] of rows) {
+      await memory?.writeTextAtomic(
+        `Fly room/Stocks/${name}.flystock.yaml`,
+        `genotype: "${genotype}"\nstatus: Healthy\n${marks === '' ? '' : `marks: ["${marks}"]\n`}`,
+      );
+    }
+  }, stocks);
+
+  const view = page.locator('.fly-view');
+  await view.getByRole('tab', { name: 'Design a scheme' }).click();
+  const scheme = view.getByRole('region', { name: 'Design a scheme' });
+  await scheme.getByLabel('First line').selectOption('Tl.10b');
+  await scheme.getByLabel('Second line').selectOption('LC.a');
+
+  // The X and chromosome 2 assort, so no screen is needed, the X-linked line
+  // has to mother the cross, and eye colour cannot tell the two apart.
+  await expect(scheme.getByRole('heading', { name: 'Free assortment' })).toBeVisible();
+  await expect(scheme).toContainText('only X from their mother');
+  await expect(scheme).toContainText('never which');
+  const where = scheme.getByRole('table', { name: 'Where each chromosome comes from' });
+  await expect(where.getByRole('row')).toHaveCount(3);
+  await expect(where).toContainText('UAS-PGRP-LC.a');
+
+  // Generation by generation, with a step that no marker can settle.
+  const steps = scheme.getByRole('list', { name: 'Generations' });
+  await expect(steps.getByRole('listitem').first()).toContainText('Tl.10b virgins × LC.a males');
+  await expect(steps).toContainText('By sight');
+  await expect(steps).toContainText('progeny test');
+
+  // Two insertions on chromosome 2 cannot assort: a blind screen instead.
+  await scheme.getByLabel('First line').selectOption('LC.a');
+  await scheme.getByLabel('Second line').selectOption('Rel.His6');
+  await expect(scheme.getByRole('heading', { name: 'Recombination needed' })).toBeVisible();
+  await expect(scheme).toContainText('both sit on chromosome 2');
+  await expect(steps).toContainText('Recombination screen on chromosome 2');
+  await expect(steps).toContainText('29 lines to screen');
+  // A closer pair of insertions means many more lines.
+  await scheme.getByLabel('Recombination (%)').fill('1');
+  await expect(steps).toContainText('299 lines to screen');
+
+  // Saved as a line plan, it is tracked like any other.
+  await scheme.getByRole('button', { name: 'Save as a line plan' }).click();
+  await expect(scheme.getByRole('status')).toContainText('Transgenic lines tab');
+  const saved = () => file(page, 'Fly room/Transgenic lines/LC.a ; Rel.His6.flyline.yaml');
+  await expect.poll(saved).toContain('Recombination screen');
+  expect(await saved()).toContain('PCR each line');
+  await view.getByRole('tab', { name: 'Transgenic lines' }).click();
+  await expect(page.getByRole('region', { name: 'Fly Room work queue' })).toContainText(
+    'LC.a ; Rel.His6',
+  );
+});
