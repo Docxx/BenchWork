@@ -4,6 +4,7 @@ import { CheckTab } from './CheckTab';
 import { LinesTab } from './LinesTab';
 import { CrossesTab } from './CrossesTab';
 import { emptyPlan, PlannerTab, type Plan } from './PlannerTab';
+import { SchemeTab } from './SchemeTab';
 import { StocksTab } from './StocksTab';
 import { LookContext, type Look } from './look';
 import { useFly, type FlyStore } from './store';
@@ -12,6 +13,7 @@ const TABS = [
   { id: 'stocks', label: 'Stocks' },
   { id: 'planner', label: 'Cross planner' },
   { id: 'crosses', label: 'Crosses' },
+  { id: 'scheme', label: 'Design a scheme' },
   { id: 'lines', label: 'Transgenic lines' },
   { id: 'check', label: 'Check records' },
 ] as const;
@@ -89,6 +91,7 @@ export function FlyRoomView({
           </div>
         </div>
         {tab === 'lines' && <LinesTab ctx={ctx} store={store} />}
+        {tab === 'scheme' && <SchemeTab store={store} />}
         {tab === 'check' && <CheckTab ctx={ctx} store={store} />}
         {tab === 'stocks' && (
           <StocksTab
