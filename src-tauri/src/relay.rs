@@ -6,6 +6,8 @@ use std::{net::IpAddr, time::Duration};
 /// Largest file Cloud sync writes, matching MAX_FILE in src/core/sync/relayCrypto.ts.
 /// Desktop Sync keeps its own, smaller limit in native_sync::files.
 pub const MAX_FILE: usize = 50 * 1024 * 1024;
+const MAX_RECOVERY_BYTES: u64 = 256 * 1024 * 1024;
+const MAX_RECOVERY_AGE: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 
 #[derive(Deserialize)]
 pub struct Request {
@@ -120,6 +122,11 @@ pub fn apply(
             &format!(".benchwork/relay/recovery/{id}.json"),
             &serde_json::json!({"path":path,"bytes":STANDARD.encode(old)}),
         )?;
+        prune_recovery(
+            &root.join(".benchwork/relay/recovery"),
+            MAX_RECOVERY_BYTES,
+            MAX_RECOVERY_AGE,
+        );
     }
     std::fs::create_dir_all(target.parent().ok_or("Missing parent")?).map_err(|e| e.to_string())?;
     // This is optimistic coordination with external applications, not a cross-process transaction.
@@ -134,6 +141,49 @@ pub fn apply(
     }
     Ok(true)
 }
+fn prune_recovery(dir: &std::path::Path, max_bytes: u64, max_age: Duration) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let now = std::time::SystemTime::now();
+    let mut kept = Vec::new();
+    let mut total: u64 = 0;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("json") {
+            continue;
+        }
+        let Ok(meta) = entry.metadata() else {
+            continue;
+        };
+        if !meta.is_file() {
+            continue;
+        }
+        let modified = meta.modified().unwrap_or(std::time::UNIX_EPOCH);
+        if now.duration_since(modified).is_ok_and(|age| age > max_age) {
+            let _ = std::fs::remove_file(&path);
+            continue;
+        }
+        let size = meta.len();
+        total = total.saturating_add(size);
+        kept.push((modified, path, size));
+    }
+    if total <= max_bytes {
+        return;
+    }
+    kept.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+    let mut remaining = kept.len();
+    for (_, path, size) in kept {
+        if total <= max_bytes || remaining <= 1 {
+            break;
+        }
+        if std::fs::remove_file(&path).is_ok() {
+            total = total.saturating_sub(size);
+            remaining -= 1;
+        }
+    }
+}
+
 pub fn allowed(path: &str) -> bool {
     crate::native_sync::files::allowed(path)
         || ((path.starts_with(".benchwork/modules/") || path == ".benchwork/file-tags.json")
@@ -233,6 +283,22 @@ mod tests {
             serde_json::from_slice(&std::fs::read(entry.path()).unwrap()).unwrap();
         assert_eq!(saved["path"], "Note.md");
         assert_eq!(saved["bytes"], STANDARD.encode(b"old"));
+    }
+    #[test]
+    fn prunes_oldest_recovery_files_beyond_limit() {
+        let dir = tempfile::tempdir().unwrap();
+        let first = dir.path().join("a.json");
+        let second = dir.path().join("b.json");
+        let third = dir.path().join("c.json");
+        std::fs::write(&first, vec![b'1'; 100]).unwrap();
+        std::thread::sleep(Duration::from_millis(20));
+        std::fs::write(&second, vec![b'2'; 100]).unwrap();
+        std::thread::sleep(Duration::from_millis(20));
+        std::fs::write(&third, vec![b'3'; 100]).unwrap();
+        prune_recovery(dir.path(), 200, MAX_RECOVERY_AGE);
+        assert!(!first.exists());
+        assert!(second.exists());
+        assert!(third.exists());
     }
     #[tokio::test]
     #[ignore = "Opt-in deployed relay certificate check; BENCHWORK_RELAY_SETUP required"]

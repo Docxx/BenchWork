@@ -157,6 +157,30 @@ class AccountTests(unittest.TestCase):
                            'auth': 'c' * 43, 'version': 3})
         self.assertEqual(self.login(auth='c' * 43)['version'], 4)
 
+    def test_password_change_revokes_other_devices_and_is_rate_limited(self):
+        account = self.register(vault=self.owner['vault'], token=self.owner['token'])
+        tablet = self.login(name='Tablet')
+        joined = self.store.handle({'action': 'vault_join', 'session': tablet['session'],
+                                    'vault': self.owner['vault'], 'name': 'Tablet'})
+        change = {'action': 'change_password', 'session': account['session'], 'salt': 'bmV3c2FsdG5ld3NhbHQ=',
+                  'kdf': KDF, 'auth': 'b' * 43, 'keyring': KEYRING, 'rkeyring': KEYRING, 'version': 1}
+        for _ in range(5):
+            with self.assertRaises(RelayError) as wrong:
+                self.store.handle({**change, 'current': 'z' * 43}, '10.0.0.2')
+            self.assertEqual(wrong.exception.status, 403)
+        with self.assertRaises(RelayError) as limited:
+            self.store.handle({**change, 'current': 'a' * 43}, '10.0.0.2')
+        self.assertEqual(limited.exception.status, 429)
+        with self.store.connect() as db:
+            db.execute("UPDATE attempts SET start=0")
+        self.store.handle({**change, 'current': 'a' * 43}, '10.0.0.2')
+        # The other device's session and vault token are revoked; this device stays signed in.
+        self.assertEqual(self.store.handle({'action': 'keyring_get', 'session': account['session']})['version'], 2)
+        with self.assertRaises(RelayError):
+            self.store.handle({'action': 'keyring_get', 'session': tablet['session']})
+        with self.assertRaises(RelayError):
+            self.store.handle({'action': 'events', 'vault': self.owner['vault'], 'token': joined['token']})
+
     def test_sign_in_failures_are_limited_by_username_and_by_address(self):
         self.register(vault=self.owner['vault'], token=self.owner['token'])
         for _ in range(5):

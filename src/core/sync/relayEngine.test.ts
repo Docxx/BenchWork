@@ -128,6 +128,17 @@ it('preserves binary replacements, deletion/edit races, module data and renames'
     .map(([, v]) => v)
     .sort();
   expect(images).toEqual(['PC image', 'Tablet image']);
+  // Deleting the binary sync copy resolves the conflict across devices instead of re-creating it.
+  const copy = Object.keys(a.memory.snapshot()).find(
+    (p) => p.endsWith('.png') && p !== 'picture.png',
+  );
+  expect(copy).toBeDefined();
+  if (copy) await a.memory.trash(copy);
+  await ea.sync();
+  await eb.sync();
+  expect(copy && (await a.memory.exists(copy))).toBe(false);
+  expect(copy && (await b.memory.exists(copy))).toBe(false);
+  expect(await a.memory.readText('picture.png')).toBe(await b.memory.readText('picture.png'));
   expect(await a.memory.readText('Notes.md')).toContain('tablet');
   await a.memory.rename('Notes.md', 'Moved.md');
   await ea.sync();

@@ -337,68 +337,73 @@ export class RelayEngine {
       if (!Array.isArray(result.events) || result.events.length > 32)
         throw new Error('Invalid relay event list.');
       if (!result.events.length) return;
-      for (const event of result.events) {
-        if (
-          !Number.isSafeInteger(event.seq) ||
-          event.seq <= this.state.cursor ||
-          !/^[\da-f-]{36}_\d{1,3}$/i.test(event.id)
-        )
-          throw new Error('Invalid relay sequence.');
-        const part = JSON.parse(
-          new TextDecoder().decode(
-            await unseal(
-              this.connection.key,
-              this.connection.vault,
-              event.id,
-              'update',
-              event.payload,
+      let dirty = false;
+      try {
+        for (const event of result.events) {
+          if (
+            !Number.isSafeInteger(event.seq) ||
+            event.seq <= this.state.cursor ||
+            !/^[\da-f-]{36}_\d{1,3}$/i.test(event.id)
+          )
+            throw new Error('Invalid relay sequence.');
+          const part = JSON.parse(
+            new TextDecoder().decode(
+              await unseal(
+                this.connection.key,
+                this.connection.vault,
+                event.id,
+                'update',
+                event.payload,
+              ),
             ),
-          ),
-        ) as { batch: string; index: number; count: number; bytes: string };
-        if (
-          event.id !== `${part.batch}_${String(part.index)}` ||
-          !Number.isInteger(part.count) ||
-          part.count < 1 ||
-          part.count > 256 ||
-          !Number.isInteger(part.index) ||
-          part.index < 0 ||
-          part.index >= part.count ||
-          typeof part.bytes !== 'string' ||
-          part.bytes.length > 350000
-        )
-          throw new Error('Invalid sync update fragment.');
-        const inbox = this.state.inbox[part.batch] ?? { count: part.count, parts: {} };
-        if (inbox.count !== part.count || Object.keys(this.state.inbox).length > 256)
-          throw new Error('Too many incomplete sync updates.');
-        inbox.parts[String(part.index)] = part.bytes;
-        this.state.inbox[part.batch] = inbox;
-        if (Object.keys(inbox.parts).length === inbox.count) {
-          const parts = Array.from({ length: inbox.count }, (_, i) =>
-            fromBase64(inbox.parts[String(i)] ?? ''),
-          );
-          const joined = new Uint8Array(parts.reduce((n, b) => n + b.length, 0));
-          let offset = 0;
-          for (const bytes of parts) {
-            joined.set(bytes, offset);
-            offset += bytes.length;
+          ) as { batch: string; index: number; count: number; bytes: string };
+          if (
+            event.id !== `${part.batch}_${String(part.index)}` ||
+            !Number.isInteger(part.count) ||
+            part.count < 1 ||
+            part.count > 256 ||
+            !Number.isInteger(part.index) ||
+            part.index < 0 ||
+            part.index >= part.count ||
+            typeof part.bytes !== 'string' ||
+            part.bytes.length > 350000
+          )
+            throw new Error('Invalid sync update fragment.');
+          const inbox = this.state.inbox[part.batch] ?? { count: part.count, parts: {} };
+          if (inbox.count !== part.count || Object.keys(this.state.inbox).length > 256)
+            throw new Error('Too many incomplete sync updates.');
+          inbox.parts[String(part.index)] = part.bytes;
+          this.state.inbox[part.batch] = inbox;
+          if (Object.keys(inbox.parts).length === inbox.count) {
+            const parts = Array.from({ length: inbox.count }, (_, i) =>
+              fromBase64(inbox.parts[String(i)] ?? ''),
+            );
+            const joined = new Uint8Array(parts.reduce((n, b) => n + b.length, 0));
+            let offset = 0;
+            for (const bytes of parts) {
+              joined.set(bytes, offset);
+              offset += bytes.length;
+            }
+            const candidate = new Y.Doc();
+            try {
+              Y.applyUpdate(candidate, Y.encodeStateAsUpdate(this.doc));
+              Y.applyUpdate(candidate, joined);
+              validate(candidate);
+              Y.applyUpdate(this.doc, joined, 'remote');
+            } finally {
+              candidate.destroy();
+            }
+            this.state.inbox = Object.fromEntries(
+              Object.entries(this.state.inbox).filter(([id]) => id !== part.batch),
+            );
           }
-          const candidate = new Y.Doc();
-          try {
-            Y.applyUpdate(candidate, Y.encodeStateAsUpdate(this.doc));
-            Y.applyUpdate(candidate, joined);
-            validate(candidate);
-            Y.applyUpdate(this.doc, joined, 'remote');
-          } finally {
-            candidate.destroy();
-          }
-          this.state.inbox = Object.fromEntries(
-            Object.entries(this.state.inbox).filter(([id]) => id !== part.batch),
-          );
+          this.state.cursor = event.seq;
+          dirty = true;
+          report.downloaded += 1;
+          this.activity('Receiving changes', report.downloaded);
         }
-        this.state.cursor = event.seq;
-        await this.persist();
-        report.downloaded += 1;
-        this.activity('Receiving changes', report.downloaded);
+      } finally {
+        if (dirty) await this.persist();
       }
     }
   }
@@ -583,8 +588,23 @@ export class RelayEngine {
     for (const [path, previous] of missing) {
       if (this.state.observed[path] === null) continue;
       const file = files(this.doc).get(previous.object);
-      if (file?.get('path') === path && heads(file).some(([, v]) => !v.deleted))
+      if (file?.get('path') === path && heads(file).some(([, v]) => !v.deleted)) {
         revise(file, { deleted: true });
+      } else if (file && file.get('kind') === 'binary') {
+        // Deleting a projected binary conflict copy resolves that branch in favour of the winner.
+        const alive = heads(file).filter(([, v]) => !v.deleted);
+        const winner = alive.find(([id]) => id !== previous.revision);
+        if (winner && alive.some(([id]) => id === previous.revision)) {
+          const [winnerId, value] = winner;
+          (file.get('versions') as Y.Map<Revision>).set(crypto.randomUUID(), {
+            deleted: false,
+            parents: [winnerId, previous.revision],
+            ...(value.chunks ? { chunks: [...value.chunks] } : {}),
+            ...(value.hash !== undefined ? { hash: value.hash } : {}),
+            ...(value.size !== undefined ? { size: value.size } : {}),
+          });
+        }
+      }
       this.state.observed[path] = null;
     }
     await this.journal();
@@ -619,45 +639,55 @@ export class RelayEngine {
   private async project(current: Map<string, string>, report: RelayReport): Promise<void> {
     await this.beforeProject();
     const targets = this.targets(report);
-    for (const [path, target] of targets) {
-      const expected = current.get(path) ?? null;
-      const unchanged = this.state.projected[path];
-      if (
-        unchanged?.object === target.object &&
-        unchanged.revision === target.revision &&
-        unchanged.hash === expected
-      )
-        continue;
-      this.activity('Updating local files', 0, undefined, path);
-      // The scan has already verified this local binary. Avoid downloading our own upload.
-      let hash = target.binary?.hash;
-      if (!hash || hash !== expected) {
-        const bytes = await this.bytes(target, path);
-        hash = await sha256(bytes);
-        if (hash !== expected) {
-          if (!(await this.platform.relay?.apply(path, expected, toBase64(bytes)))) {
-            this.scanHashes.delete(path);
-            throw new Error(`New local edits were kept; sync will retry: ${path}`);
+    let dirty = 0;
+    const flush = async () => {
+      if (!dirty) return;
+      await this.persist();
+      dirty = 0;
+    };
+    try {
+      for (const [path, target] of targets) {
+        const expected = current.get(path) ?? null;
+        const unchanged = this.state.projected[path];
+        if (
+          unchanged?.object === target.object &&
+          unchanged.revision === target.revision &&
+          unchanged.hash === expected
+        )
+          continue;
+        this.activity('Updating local files', 0, undefined, path);
+        // The scan has already verified this local binary. Avoid downloading our own upload.
+        let hash = target.binary?.hash;
+        if (!hash || hash !== expected) {
+          const bytes = await this.bytes(target, path);
+          hash = await sha256(bytes);
+          if (hash !== expected) {
+            if (!(await this.platform.relay?.apply(path, expected, toBase64(bytes)))) {
+              this.scanHashes.delete(path);
+              throw new Error(`New local edits were kept; sync will retry: ${path}`);
+            }
           }
         }
+        this.state.projected[path] = { object: target.object, revision: target.revision, hash };
+        this.state.observed[path] = hash;
+        if (++dirty >= SAVE_EVERY) await flush();
       }
-      this.state.projected[path] = { object: target.object, revision: target.revision, hash };
-      this.state.observed[path] = hash;
-      await this.persist();
-    }
-    for (const [path, previous] of Object.entries(this.state.projected)) {
-      if (targets.has(path) || report.skipped.includes(path)) continue;
-      const expected = current.get(path) ?? null;
-      // Only delete our known projection; an unobserved external edit is never removed.
-      if (expected !== null && expected !== previous.hash)
-        throw new Error(`Local changes prevented deletion: ${path}`);
-      if (expected !== null && !(await this.platform.relay?.apply(path, expected, null)))
-        throw new Error(`Local changes prevented deletion: ${path}`);
-      this.state.projected = Object.fromEntries(
-        Object.entries(this.state.projected).filter(([name]) => name !== path),
-      );
-      this.state.observed[path] = null;
-      await this.persist();
+      for (const [path, previous] of Object.entries(this.state.projected)) {
+        if (targets.has(path) || report.skipped.includes(path)) continue;
+        const expected = current.get(path) ?? null;
+        // Only delete our known projection; an unobserved external edit is never removed.
+        if (expected !== null && expected !== previous.hash)
+          throw new Error(`Local changes prevented deletion: ${path}`);
+        if (expected !== null && !(await this.platform.relay?.apply(path, expected, null)))
+          throw new Error(`Local changes prevented deletion: ${path}`);
+        this.state.projected = Object.fromEntries(
+          Object.entries(this.state.projected).filter(([name]) => name !== path),
+        );
+        this.state.observed[path] = null;
+        if (++dirty >= SAVE_EVERY) await flush();
+      }
+    } finally {
+      await flush();
     }
   }
   async sync(): Promise<RelayReport> {

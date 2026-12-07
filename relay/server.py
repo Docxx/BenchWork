@@ -81,6 +81,13 @@ class Store:
                 db.execute("ALTER TABLE vaults ADD COLUMN account TEXT")
             if "session" not in {r[1] for r in db.execute("PRAGMA table_info(devices)")}:
                 db.execute("ALTER TABLE devices ADD COLUMN session TEXT")
+            if "bytes" not in {r[1] for r in db.execute("PRAGMA table_info(vaults)")}:
+                db.execute("ALTER TABLE vaults ADD COLUMN bytes INTEGER NOT NULL DEFAULT 0")
+                db.execute("""
+                    UPDATE vaults SET bytes =
+                        COALESCE((SELECT SUM(LENGTH(payload)) FROM events WHERE vault=vaults.id), 0) +
+                        COALESCE((SELECT SUM(LENGTH(payload)) FROM blobs WHERE vault=vaults.id), 0)
+                """)
             if not db.execute("SELECT 1 FROM meta WHERE key='pepper'").fetchone():
                 db.execute("INSERT INTO meta VALUES('pepper',?)", (secrets.token_hex(32),))
             self.pepper = db.execute("SELECT value FROM meta WHERE key='pepper'").fetchone()[0].encode()
@@ -101,9 +108,13 @@ class Store:
         action = data.get("action")
         if action == "login":
             return self.login(data, ip)
+        if action == "change_password":
+            return self.change_password(data, ip)
+        readonly = action in ("prelogin", "events", "get", "devices", "cards_list", "card_get")
         with self.connect() as db:
-            # Serialise enrolment, deduplication, quotas and revocation together.
-            db.execute("BEGIN IMMEDIATE")
+            # Serialise mutating enrolment, deduplication, quotas and revocation; let reads run concurrently.
+            if not readonly:
+                db.execute("BEGIN IMMEDIATE")
             if action in ACCOUNT_ACTIONS:
                 return self.account(db, action, data)
             if action == "create":
@@ -187,10 +198,11 @@ class Store:
                     if prior[0] != payload:
                         raise RelayError(409, "Object identity already used")
                     return {"stored": True}
-                size = sum(db.execute(f"SELECT COALESCE(SUM(LENGTH(payload)),0) FROM {t} WHERE vault=?", (vault,)).fetchone()[0] for t in ("events", "blobs"))
+                size = db.execute("SELECT COALESCE(bytes,0) FROM vaults WHERE id=?", (vault,)).fetchone()[0]
                 if size + len(payload) > QUOTA:
                     raise RelayError(507, "Relay vault storage is full")
                 db.execute(f"INSERT INTO {table}(vault,id,payload) VALUES(?,?,?)", (vault, ident, payload))
+                db.execute("UPDATE vaults SET bytes=COALESCE(bytes,0)+? WHERE id=?", (len(payload), vault))
                 return {"stored": True}
             raise RelayError(400, "Unsupported relay action")
 
@@ -308,6 +320,7 @@ class Store:
         # Failures are committed before the error is raised, so they count.
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
+            db.execute("DELETE FROM attempts WHERE start + ? <= ?", (IP_WINDOW, now))
             for key, limit, window in keys:
                 row = db.execute("SELECT count, start FROM attempts WHERE key=?", (key,)).fetchone()
                 if row and row[1] + window > now and row[0] >= limit:
@@ -325,6 +338,42 @@ class Store:
                 else:
                     db.execute("INSERT OR REPLACE INTO attempts VALUES(?,1,?)", (key, now))
         raise RelayError(403, "Username or password is wrong.")
+
+    def change_password(self, data, ip):
+        now = int(time.time())
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("DELETE FROM attempts WHERE start + ? <= ?", (IP_WINDOW, now))
+            ident, account = self.session(db, data)
+            keys = [("pw:" + account, LOGIN_LIMIT, LOGIN_WINDOW), ("ip:" + str(ip), IP_LIMIT, IP_WINDOW)]
+            for key, limit, window in keys:
+                row = db.execute("SELECT count, start FROM attempts WHERE key=?", (key,)).fetchone()
+                if row and row[1] + window > now and row[0] >= limit:
+                    raise RelayError(429, "Too many tries. Wait 15 minutes.")
+            row = db.execute("SELECT auth, recovery, version FROM accounts WHERE id=?", (account,)).fetchone()
+            # Either the current password or the recovery key proves it is you.
+            proof, stored = ("recovery", row[1]) if "recovery" in data else ("current", row[0])
+            if hmac.compare_digest(digest(self.secret(data, proof)), stored or ""):
+                salt, kdf = self.kdf(data)
+                keyring, version, auth = self.keyring(data), data.get("version"), self.secret(data, "auth")
+                rkeyring = self.keyring(data, "rkeyring")
+                if not isinstance(version, int) or isinstance(version, bool) or version != row[2]:
+                    raise RelayError(409, "Keyring changed on another device")
+                db.execute("DELETE FROM attempts WHERE key=?", (keys[0][0],))
+                db.execute("UPDATE accounts SET salt=?, kdf=?, auth=?, keyring=?, rkeyring=?, version=? WHERE id=?",
+                           (salt, kdf, digest(auth), keyring, rkeyring, row[2] + 1, account))
+                # Revoke other sessions and their vault tokens so a lost device loses relay access.
+                db.execute("DELETE FROM devices WHERE session IN (SELECT id FROM sessions WHERE account=? AND id!=?)",
+                           (account, ident))
+                db.execute("DELETE FROM sessions WHERE account=? AND id!=?", (account, ident))
+                return {"version": row[2] + 1}
+            for key, _, window in keys:
+                prior = db.execute("SELECT start FROM attempts WHERE key=?", (key,)).fetchone()
+                if prior and prior[0] + window > now:
+                    db.execute("UPDATE attempts SET count=count+1 WHERE key=?", (key,))
+                else:
+                    db.execute("INSERT OR REPLACE INTO attempts VALUES(?,1,?)", (key, now))
+        raise RelayError(403, "Current password is wrong.")
 
     @staticmethod
     def owned_vault(db, data):
@@ -392,21 +441,6 @@ class Store:
             db.execute("UPDATE accounts SET keyring=?, rkeyring=?, version=? WHERE id=?",
                        (keyring, rkeyring, current + 1, account))
             return {"version": current + 1}
-        if action == "change_password":
-            row = db.execute("SELECT auth, recovery, version FROM accounts WHERE id=?", (account,)).fetchone()
-            # Either the current password or the recovery key proves it is you.
-            proof, stored = ("recovery", row[1]) if "recovery" in data else ("current", row[0])
-            if not hmac.compare_digest(digest(self.secret(data, proof)), stored or ""):
-                raise RelayError(403, "Current password is wrong.")
-            salt, kdf = self.kdf(data)
-            keyring, version, auth = self.keyring(data), data.get("version"), self.secret(data, "auth")
-            rkeyring = self.keyring(data, "rkeyring")
-            if version != row[2]:
-                raise RelayError(409, "Keyring changed on another device")
-            db.execute("UPDATE accounts SET salt=?, kdf=?, auth=?, keyring=?, rkeyring=?, version=? WHERE id=?",
-                       (salt, kdf, digest(auth), keyring, rkeyring, row[2] + 1, account))
-            # Other devices keep their sessions; they hold the keys already.
-            return {"version": row[2] + 1}
         if action == "account_devices":
             rows = db.execute("SELECT id, name, seen FROM sessions WHERE account=? ORDER BY created", (account,))
             return {"devices": [{"id": r[0], "name": r[1], "seen": r[2], "current": r[0] == ident} for r in rows]}
