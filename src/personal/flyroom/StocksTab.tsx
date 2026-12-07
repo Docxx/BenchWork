@@ -2,7 +2,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import type { ModuleContext } from '@core/api';
 import { CHROMOSOMES, formatPair, parseGenotype } from './genetics';
 import { GenotypeView } from './GenotypeView';
-import { STOCK_STATUSES, stocksFromCsv, type Stock } from './records';
+import { STOCK_ROLES, STOCK_STATUSES, stocksFromCsv, type Stock } from './records';
 import {
   describe,
   type Description,
@@ -196,10 +196,28 @@ function StockCard({
     carried.length > 0,
   );
   add('Markers', about.markers.join(', '), about.markers.length > 0);
+  add('Transgenes show', stock.marks.join(', '), stock.marks.length > 0);
+  add('What it is for', stock.role, stock.role !== 'Other');
+  add('Pathway', stock.pathway.join(', '), stock.pathway.length > 0);
+  add('Induction', stock.induction, stock.induction !== '');
+  add('Readout', stock.readout, stock.readout !== '');
+  add('Also known as', stock.aka.join(', '), stock.aka.length > 0);
   add('Status', stock.status, true);
+  add(
+    'Quarantine until',
+    dayLabel(stock.quarantineUntil),
+    stock.status === 'Quarantine' && stock.quarantineUntil !== '',
+  );
+  add('Vials', String(stock.vials), stock.vials !== null);
   add('Where it is', stock.location, stock.location !== '');
   add('Tags', stock.tags.join(', '), stock.tags.length > 0);
   add('Established', dayLabel(stock.established), stock.established !== '');
+  add('Checked against the vials', dayLabel(stock.checked), stock.checked !== '');
+  add(
+    'Taken on trust',
+    <span className="fly-assumed">{stock.assumed.join(', ')}</span>,
+    stock.assumed.length > 0,
+  );
   add('Lethal in two copies', stock.lethal.join('; '), stock.lethal.length > 0);
   add(
     'Flipping',
@@ -467,6 +485,72 @@ export function StockEditor({
                 save('reference', v);
               }}
             />
+            <label className="fly-field">
+              <span className="label">What it is for</span>
+              <select
+                aria-label="What it is for"
+                value={stock.role}
+                onChange={(e) => {
+                  save('role', e.target.value);
+                }}
+              >
+                {STOCK_ROLES.map((r) => (
+                  <option key={r}>{r}</option>
+                ))}
+              </select>
+            </label>
+            <Saved
+              label="Transgenes show"
+              value={stock.marks.join(', ')}
+              hint="w+mC"
+              onSave={(v) => {
+                const marks = parseTags(v);
+                save('marks', marks.length === 0 ? '' : marks);
+              }}
+            />
+            <Saved
+              label="Pathway"
+              value={stock.pathway.join(', ')}
+              hint="Imd"
+              onSave={(v) => {
+                const pathway = parseTags(v);
+                save('pathway', pathway.length === 0 ? '' : pathway);
+              }}
+            />
+            <Saved
+              label="Induction"
+              value={stock.induction}
+              hint="RU486 200 µg/mL, 24 h"
+              onSave={(v) => {
+                save('induction', v);
+              }}
+            />
+            <Saved
+              label="Readout"
+              value={stock.readout}
+              hint="Systemic GFP"
+              onSave={(v) => {
+                save('readout', v);
+              }}
+            />
+            <Saved
+              label="Also known as"
+              value={stock.aka.join(', ')}
+              hint="ElavGS, elav-GS"
+              onSave={(v) => {
+                const aka = parseTags(v);
+                save('aka', aka.length === 0 ? '' : aka);
+              }}
+            />
+            <Saved
+              label="Taken on trust"
+              value={stock.assumed.join('; ')}
+              hint="chromosome"
+              onSave={(v) => {
+                const assumed = parseTags(v);
+                save('assumed', assumed.length === 0 ? '' : assumed);
+              }}
+            />
             <Saved
               label="Tags"
               value={stock.tags.join(', ')}
@@ -499,11 +583,38 @@ export function StockEditor({
               </select>
             </label>
             <Saved
+              label="Vials"
+              type="number"
+              value={stock.vials === null ? '' : String(stock.vials)}
+              hint="3"
+              onSave={(v) => {
+                save('vials', v === '' ? '' : Number(v));
+              }}
+            />
+            <Saved
               label="Established"
               type="date"
               value={stock.established}
               onSave={(v) => {
                 save('established', v);
+              }}
+            />
+            {stock.status === 'Quarantine' && (
+              <Saved
+                label="Quarantine until"
+                type="date"
+                value={stock.quarantineUntil}
+                onSave={(v) => {
+                  save('quarantineUntil', v);
+                }}
+              />
+            )}
+            <Saved
+              label="Checked against the vials"
+              type="date"
+              value={stock.checked}
+              onSave={(v) => {
+                save('checked', v);
               }}
             />
             <Saved
@@ -540,9 +651,9 @@ export function StockEditor({
               }}
             />
           </div>
-          {next !== null && (
-            <p className="flip-line">
-              Next flip {dayLabel(next)}{' '}
+          <p className="flip-line">
+            {next !== null && <>Next flip {dayLabel(next)} </>}
+            {next !== null && (
               <button
                 type="button"
                 className="quiet"
@@ -552,8 +663,17 @@ export function StockEditor({
               >
                 Flipped today
               </button>
-            </p>
-          )}
+            )}{' '}
+            <button
+              type="button"
+              className="quiet"
+              onClick={() => {
+                save('checked', today());
+              }}
+            >
+              Checked against the vials today
+            </button>
+          </p>
           <Saved
             label="Notes"
             long
@@ -647,7 +767,7 @@ export function StocksTab({
       (status === 'All' || s.status === status) &&
       tags.every((t) => s.tags.includes(t)) &&
       (q === '' ||
-        `${s.name} ${s.genotype} ${s.source} ${s.number} ${s.location} ${s.notes} ${s.tags.join(' ')}`
+        `${s.name} ${s.aka.join(' ')} ${s.role} ${s.genotype} ${s.source} ${s.number} ${s.location} ${s.notes} ${s.tags.join(' ')} ${s.pathway.join(' ')}`
           .toLowerCase()
           .includes(q)),
   );
@@ -777,6 +897,7 @@ export function StocksTab({
                 <th>Genotype</th>
                 <th>Source</th>
                 <th>Where</th>
+                <th>Vials</th>
                 <th>Status</th>
                 <th>Next flip</th>
               </tr>
@@ -823,6 +944,7 @@ export function StocksTab({
                       {s.number !== '' && <span className="hint"> {s.number}</span>}
                     </td>
                     <td>{s.location}</td>
+                    <td>{s.vials === null ? '' : s.vials}</td>
                     <td>
                       <select
                         className={`fly-status ${s.status.toLowerCase()}`}

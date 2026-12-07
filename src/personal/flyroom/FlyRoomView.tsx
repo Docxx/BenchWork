@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { ModuleContext } from '@core/api';
+import { CheckTab } from './CheckTab';
 import { LinesTab } from './LinesTab';
 import { CrossesTab } from './CrossesTab';
 import { emptyPlan, PlannerTab, type Plan } from './PlannerTab';
@@ -12,6 +13,7 @@ const TABS = [
   { id: 'planner', label: 'Cross planner' },
   { id: 'crosses', label: 'Crosses' },
   { id: 'lines', label: 'Transgenic lines' },
+  { id: 'check', label: 'Check records' },
 ] as const;
 type Tab = (typeof TABS)[number]['id'];
 
@@ -87,6 +89,7 @@ export function FlyRoomView({
           </div>
         </div>
         {tab === 'lines' && <LinesTab ctx={ctx} store={store} />}
+        {tab === 'check' && <CheckTab ctx={ctx} store={store} />}
         {tab === 'stocks' && (
           <StocksTab
             ctx={ctx}

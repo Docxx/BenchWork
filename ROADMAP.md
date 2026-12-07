@@ -62,6 +62,10 @@ architecture is in [SPEC.md](SPEC.md) and feature guides are in `docs/`.
 
 ## Personal modules: Fly room
 
+- [x] One home per fact: role, pathway, induction, readout, what the transgenes show, other names, vials, quarantine end, when it was last checked, and what is taken on trust
+- [x] Fly lines page built from the stock records, written only between its markers
+- [x] Check records, run when asked: lines entered twice, lines named with no record, places that disagree, and what a stand-in could not find
+- [ ] Check records run against the real 25 stocks on the PC, and the three known index errors answered
 - [ ] Stocks imported from the Drosophila Lab Manager export
 - [ ] Checked on the PC and the tablet
 - [x] Transgenic line guide: timeline with today, the step on hand with its cross and counts, other steps folded
