@@ -12,6 +12,7 @@ import {
   assaysIn,
   genotypeKey,
   linkName,
+  FLY_EXPERIMENT,
   parseDose,
   type Assay,
   type Experiment,
@@ -276,7 +277,7 @@ export function suggestions(
   }
 
   if (unset('type')) {
-    out.push({ key: 'type', value: 'experiment', because: 'this note records an experiment' });
+    out.push({ key: 'type', value: FLY_EXPERIMENT, because: 'this note records an experiment' });
   }
 
   return out;

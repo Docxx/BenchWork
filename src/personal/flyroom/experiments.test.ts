@@ -211,6 +211,7 @@ describe('the Work Done table', () => {
   it('counts a dated lab note with a groups table as a record', () => {
     expect(isRecord('', BODY)).toBe(true);
     expect(isRecord('experiment', '# Nothing here yet')).toBe(true);
+    expect(isRecord('fly-experiment', '# Nothing here yet')).toBe(true);
     expect(isRecord('', '# Just prose about the day')).toBe(false);
   });
 
@@ -418,7 +419,7 @@ describe('what the app can fill in', () => {
   it('reads the whole lot out of a note with only a date and tags', () => {
     const properties = { date: '2026-02-09', tags: ['Immunofly'] };
     const found = new Map(offers(properties, BODY).map((o) => [o.key, o.value]));
-    expect(found.get('type')).toBe('experiment');
+    expect(found.get('type')).toBe('fly-experiment');
     expect(found.get('assay')).toEqual(['VBFP', 'Fluorescence']);
     expect(found.get('inducer')).toBe('RU486');
     expect(found.get('dose')).toBe('400µg/ml');

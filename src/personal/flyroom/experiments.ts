@@ -16,6 +16,13 @@
  */
 
 export const EXPERIMENT = 'experiment';
+/**
+ * Fly room's own page type for experiment notes, with fly fields such as
+ * lines, cross and inducer. Research already owns `experiment`, and two
+ * modules cannot register one type, so Fly room's has its own name; notes of
+ * either type are read as experiment records.
+ */
+export const FLY_EXPERIMENT = 'fly-experiment';
 export const PLAN_TYPES = ['experimental-plan', 'experiment-plan'] as const;
 
 export const STATUSES = ['Planned', 'Running', 'Done', 'Analysed', 'Abandoned'] as const;

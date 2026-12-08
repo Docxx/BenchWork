@@ -13,6 +13,7 @@ import { checkExperiment, reportLines, suggestions, type World } from './experim
 import {
   ASSAYS,
   EXPERIMENT,
+  FLY_EXPERIMENT,
   readExperiment,
   STATUSES,
   tableGroups,
@@ -50,7 +51,7 @@ export async function worldOf(
  * an index of lines, so it is left alone.
  */
 export function isRecord(type: string, body: string): boolean {
-  if (type === EXPERIMENT) return true;
+  if (type === EXPERIMENT || type === FLY_EXPERIMENT) return true;
   const { groups, counted } = tableGroups(body);
   return counted && groups.length > 0;
 }
@@ -90,8 +91,8 @@ export async function loadExperiments(ctx: ModuleContext): Promise<Experiment[]>
  */
 export function experimentType(): PageTypeSpec {
   return {
-    type: EXPERIMENT,
-    name: 'Experiment',
+    type: FLY_EXPERIMENT,
+    name: 'Fly experiment',
     fields: [
       { key: 'date', label: 'Date', kind: 'date' },
       { key: 'assay', label: 'Assay', kind: 'list' },
