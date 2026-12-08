@@ -7,7 +7,7 @@ import '@fontsource-variable/source-serif-4/wght-italic.css';
 import './fonts.css';
 import { fitText } from './fitText';
 import { drawQr } from './qr';
-import { feedSize, labelText, type LabelDesign, type LabelRow } from './model';
+import { feedSize, labelText, missingFields, type LabelDesign, type LabelRow } from './model';
 export const LABEL_DPI = 203;
 const dots = (mm: number, dpi = LABEL_DPI) => Math.round((mm * dpi) / 25.4);
 function canvas(width: number, height: number, dpi = LABEL_DPI) {
@@ -48,8 +48,11 @@ export async function renderLabel(
     ctx.strokeStyle = 'black';
     ctx.lineWidth = 0.2;
     const text = labelText(e.text, row, sequence);
-    if (['text', 'qr', 'barcode'].includes(e.kind) && /\{[^{}]+\}/.test(text))
-      throw new Error('Fill the missing label data fields before printing.');
+    const missing = ['text', 'qr', 'barcode'].includes(e.kind) ? missingFields(e.text, row) : [];
+    if (missing.length > 0)
+      throw new Error(
+        `Fill the ${missing.map((k) => `{${k}}`).join(', ')} field${missing.length > 1 ? 's' : ''} before printing.`,
+      );
     if (e.kind === 'text') {
       const fontAt = (size: number) =>
         `${e.italic ? 'italic ' : ''}${e.bold ? 'bold ' : ''}${String(size)}px ${labelFontFamily(e.font)}`;
@@ -95,7 +98,7 @@ export async function renderLabel(
       const scale = Math.min(e.width / img.width, e.height / img.height);
       ctx.drawImage(img, 0, 0, img.width * scale, img.height * scale);
     } else if (e.kind === 'qr' || e.kind === 'barcode') {
-      if (!text || /\{[^{}]+\}/.test(text))
+      if (!text)
         throw new Error(
           `Fill the data fields for ${e.kind === 'qr' ? 'the QR code' : 'the barcode'} before printing.`,
         );

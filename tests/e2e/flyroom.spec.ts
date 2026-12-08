@@ -367,11 +367,13 @@ test('makes a vial label for a stock and deletes a stock after asking', async ({
   await expect(page.getByLabel('Shrink to fit')).toBeChecked();
   await page
     .getByRole('textbox', { name: 'genotype', exact: true })
-    .fill('Dipt2.2-lacZ, Drs-GFP, y w; Dif cn bw');
+    .fill('Dipt2.2-lacZ, Drs-GFP, y w; Dif cn bw; P{GAL4}repo/TM3, Sb');
   if (!(await page.locator('.label-print-preview').evaluate((el) => el.hasAttribute('open'))))
     await page.getByText('Print preview', { exact: true }).click();
   const preview = page.getByRole('img', { name: 'Actual monochrome label print preview' });
   await expect(preview).toBeVisible();
+  // Braces in a genotype, as in P{GAL4}, are part of it, not a field to fill.
+  await expect(page.getByRole('alert')).toHaveCount(0);
   await preview.screenshot({ path: info.outputPath('long-genotype-label.png') });
 
   await page.getByRole('button', { name: 'Fly room', exact: true }).first().click();

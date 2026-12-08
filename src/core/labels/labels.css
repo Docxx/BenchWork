@@ -1069,3 +1069,10 @@
   border: 0;
   box-shadow: none;
 }
+
+.label-canvas-error {
+  margin: 0.5rem 0 0;
+  color: var(--section-red, #b42318);
+  font-size: 0.85rem;
+  text-align: center;
+}

@@ -4,6 +4,7 @@ import {
   copyLabelDesign,
   labelBatches,
   labelText,
+  missingFields,
   newLabelDesign,
   newLabelOnPaper,
   newLabelElement,
@@ -122,5 +123,14 @@ describe('label geometry and portable templates', () => {
     expect(loaded.offsetY).toBe(-0.75);
     expect(loaded.elements).toHaveLength(100);
     expect(loaded.elements[0]?.x).toBe(-50);
+  });
+});
+
+describe('label fields', () => {
+  it('counts only the label text, so braces in a genotype are not a missing field', () => {
+    const row = { name: 'repo-Gal4', genotype: 'w; +; P{GAL4}repo/TM3, Sb' };
+    expect(missingFields('{name} {genotype} {today} #{n}', row)).toEqual([]);
+    expect(labelText('{genotype}', row, 1)).toBe('w; +; P{GAL4}repo/TM3, Sb');
+    expect(missingFields('{name} {initials}', row)).toEqual(['initials']);
   });
 });

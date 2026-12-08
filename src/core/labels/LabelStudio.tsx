@@ -970,6 +970,11 @@ export function LabelStudio({
                   </g>
                 ))}
               </svg>
+              {previewError && (
+                <p role="alert" className="label-canvas-error">
+                  {previewError}
+                </p>
+              )}
               <div className="label-object-tools" aria-label="Selected element actions">
                 {active ? (
                   <>

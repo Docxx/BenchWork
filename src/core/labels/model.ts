@@ -188,6 +188,16 @@ export function mmToPoints(mm: number): number {
 export function pointsToMm(points: number): number {
   return Math.round(((points * 25.4) / 72) * 1000) / 1000;
 }
+/**
+ * Fields in a label's own text that have nothing to fill them. Only the
+ * label's text counts: values filled in may hold braces of their own, as fly
+ * genotypes do in P{GAL4}.
+ */
+export function missingFields(text: string, row: LabelRow): string[] {
+  return [...text.matchAll(/\{([^{}]+)\}/g)]
+    .map((m) => m[1] ?? '')
+    .filter((key) => key !== 'today' && key !== 'n' && key !== 'date' && !Object.hasOwn(row, key));
+}
 export function labelText(text: string, row: LabelRow, sequence: number, now = new Date()): string {
   return text.replace(/\{([^{}]+)\}/g, (_, key: string) =>
     // A date field with nothing to fill it in means the day it is printed.
