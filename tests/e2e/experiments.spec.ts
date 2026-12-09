@@ -71,7 +71,7 @@ test('checks a lab note, then fills in its keys from what the note already says'
   const saved = await page.evaluate(
     () => window.__benchworkMemory?.snapshot()['Lab/W-O 09-02-2026 Experiments.md'] ?? '',
   );
-  expect(saved).toContain('type: experiment');
+  expect(saved).toContain('type: fly-experiment');
   expect(saved).toContain('[[daGS]]');
   expect(saved).toContain('inducer: RU486');
   // The text of the note is untouched.
