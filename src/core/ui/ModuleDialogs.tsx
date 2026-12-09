@@ -187,13 +187,71 @@ export function RecyclePromptDialog() {
   );
 }
 
-/** Every module command, to run by name. Opened with Ctrl+K. */
+/** Commands, tools and pages to jump to by name. Opened with Ctrl+K or the Jump button. */
 export function CommandList({ onClose }: { onClose: () => void }) {
   const commands = useApp((s) => s.commands);
+  const pageViews = useApp((s) => s.pageViews);
   const runCommand = useApp((s) => s.runCommand);
+  const openModuleView = useApp((s) => s.openModuleView);
+  const openPath = useApp((s) => s.openPath);
+  const recentPages = useApp((s) => s.recentPages);
   const [query, setQuery] = useState('');
+  const [pages, setPages] = useState<{ path: string; title: string }[]>([]);
+
+  useEffect(() => {
+    let live = true;
+    void recentPages(200)
+      .then((found) => {
+        if (live) setPages(found.map((p) => ({ path: p.path, title: p.title })));
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [recentPages]);
+
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const shown = commands.filter((c) => words.every((w) => c.title.toLowerCase().includes(w)));
+  const entries: { key: string; label: string; kind: string; detail?: string; run: () => void }[] =
+    [
+      ...commands.map((c) => ({
+        key: `cmd:${c.id}`,
+        label: c.title,
+        kind: 'Command',
+        run: () => {
+          onClose();
+          void runCommand(c.id, { folder: null });
+        },
+      })),
+      ...pageViews
+        .filter((v) => v.tool !== undefined)
+        .map((v) => ({
+          key: `tool:${v.id}`,
+          label: v.title,
+          kind: 'Tool',
+          ...(v.tool?.hint ? { detail: v.tool.hint } : {}),
+          run: () => {
+            onClose();
+            void openModuleView(v.id);
+          },
+        })),
+      ...pages.map((p) => ({
+        key: `page:${p.path}`,
+        label: p.title,
+        kind: 'Page',
+        detail: p.path.split('/').slice(0, -1).join(' › '),
+        run: () => {
+          onClose();
+          void openPath(p.path);
+        },
+      })),
+    ];
+
+  const shown = entries
+    .filter((entry) => {
+      const hay = `${entry.label} ${entry.detail ?? ''} ${entry.kind}`.toLowerCase();
+      return words.every((w) => hay.includes(w));
+    })
+    .slice(0, 40);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -205,41 +263,43 @@ export function CommandList({ onClose }: { onClose: () => void }) {
     };
   }, [onClose]);
 
-  const run = (id: string) => {
-    onClose();
-    void runCommand(id, { folder: null });
-  };
-
   return (
     <div className="floating-dialog confirm command-list" role="dialog" aria-label="Commands">
       <input
-        // Opened on purpose with Ctrl+K, so it takes focus.
+        // Opened on purpose with Ctrl+K or Jump, so it takes focus.
         autoFocus
         aria-label="Find a command"
-        placeholder="Find a command"
+        placeholder="Jump to a page, tool, or command…"
         value={query}
         onChange={(e) => {
           setQuery(e.target.value);
         }}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' && shown[0]) run(shown[0].id);
+          if (e.key === 'Enter' && shown[0]) shown[0].run();
         }}
       />
       {shown.length === 0 ? (
         <p className="hint">
-          {commands.length === 0 ? 'Modules that are on have no commands.' : 'No matching command.'}
+          {entries.length === 0
+            ? 'Modules that are on have no commands.'
+            : 'Nothing matches that search.'}
         </p>
       ) : (
         <ul className="template-list" aria-label="Commands found">
-          {shown.map((c) => (
-            <li key={c.id}>
+          {shown.map((item) => (
+            <li key={item.key}>
               <button
                 type="button"
+                className="command-entry"
                 onClick={() => {
-                  run(c.id);
+                  item.run();
                 }}
               >
-                {c.title}
+                <span className="command-entry-main">
+                  <span>{item.label}</span>
+                  {item.detail && <span className="hint">{item.detail}</span>}
+                </span>
+                <span className="command-entry-kind">{item.kind}</span>
               </button>
             </li>
           ))}

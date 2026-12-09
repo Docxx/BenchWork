@@ -1,7 +1,7 @@
 import { FigureImage } from '../references/EvidenceShelf';
 import { useEffect, useState } from 'react';
 import type { ModuleContext, VaultItem } from '@core/api';
-import { linkedPaths, saveSectionLinks, STATUSES } from './workspace';
+import { canvasLabel, linkedPaths, saveSectionLinks, STATUSES } from './workspace';
 
 const propertyText = (value: unknown, fallback = '') =>
   typeof value === 'string' || typeof value === 'number' ? String(value) : fallback;
@@ -10,14 +10,17 @@ export function SectionDesk({
   ctx,
   path,
   items,
+  canvases = [],
 }: {
   ctx: ModuleContext;
   path: string;
   items: VaultItem[];
+  canvases?: string[];
 }) {
   const [aim, setAim] = useState('');
   const [status, setStatus] = useState('planned');
   const [wordTarget, setWordTarget] = useState('');
+  const [mindMap, setMindMap] = useState('');
   const [evidence, setEvidence] = useState<string[]>([]);
   const [analyses, setAnalyses] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -40,6 +43,7 @@ export function SectionDesk({
         setAim(propertyText(props['aim'], ''));
         setStatus(propertyText(props['status'], 'planned'));
         setWordTarget(propertyText(props['wordTarget'], ''));
+        setMindMap(propertyText(props['mindMap'], ''));
         setEvidence(linkedPaths(props['evidence']));
         setAnalyses(linkedPaths(props['analyses']));
         setLoaded(true);
@@ -52,7 +56,7 @@ export function SectionDesk({
     setBusy(true);
     setMessage(null);
     try {
-      await saveSectionLinks(ctx, path, { aim, status, wordTarget, evidence, analyses });
+      await saveSectionLinks(ctx, path, { aim, status, wordTarget, mindMap, evidence, analyses });
       setMessage('Section plan saved.');
       return true;
     } catch (err) {
@@ -126,6 +130,30 @@ export function SectionDesk({
             }}
           />
         </label>
+        <label className="label">
+          Linked mind map
+          <select
+            value={mindMap}
+            onChange={(e) => {
+              setMindMap(e.target.value);
+            }}
+          >
+            <option value="">No mind map</option>
+            {mindMap && !canvases.includes(mindMap) && (
+              <option value={mindMap}>{canvasLabel(mindMap)}</option>
+            )}
+            {canvases.map((c) => (
+              <option key={c} value={c}>
+                {canvasLabel(c)}
+              </option>
+            ))}
+          </select>
+        </label>
+        {mindMap && (
+          <button type="button" className="quiet" onClick={() => void ctx.app.open(mindMap)}>
+            Open mind map
+          </button>
+        )}
       </div>
       {choose('Evidence notes', 'evidence', evidence, setEvidence)}
       {choose('Analysis runs', 'analysis', analyses, setAnalyses)}

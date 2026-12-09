@@ -1,7 +1,17 @@
 import { useEffect, useState } from 'react';
 import type { ModuleContext, VaultItem } from '@core/api';
 import { readManuscript, type ManuscriptInfo } from './manuscripts';
-import { attachSection, createSection, createWriting, SECTION, WRITING } from './workspace';
+import {
+  attachSection,
+  canvasLabel,
+  createSection,
+  createWriting,
+  findCanvasPaths,
+  readChapterSummaries,
+  SECTION,
+  WRITING,
+  type ChapterSummary,
+} from './workspace';
 import { SectionDesk } from './SectionDesk';
 import './writing.css';
 
@@ -15,6 +25,8 @@ export function WritingWorkspace({
   combined?: boolean;
 }) {
   const [items, setItems] = useState<VaultItem[]>([]);
+  const [canvases, setCanvases] = useState<string[]>([]);
+  const [chapters, setChapters] = useState<ChapterSummary[]>([]);
   const [manuscript, setManuscript] = useState(path ?? '');
   const [info, setInfo] = useState<ManuscriptInfo | null>(null);
   const [section, setSection] = useState('');
@@ -32,11 +44,14 @@ export function WritingWorkspace({
       const token = ++request;
       try {
         // items() waits for reported file changes to finish indexing.
-        const all = await ctx.app.items();
+        const [all, foundCanvases] = await Promise.all([ctx.app.items(), findCanvasPaths(ctx)]);
         const next = manuscript ? await readManuscript(ctx, manuscript) : null;
+        const summary = next ? await readChapterSummaries(ctx, next.parts) : [];
         if (live && token === request) {
           setItems(all);
+          setCanvases(foundCanvases);
           setInfo(next);
+          setChapters(summary);
         }
       } catch (err) {
         if (live && token === request) setError(String(err));
@@ -153,6 +168,108 @@ export function WritingWorkspace({
               Word counts and export
             </button>
           </div>
+          {chapters.length > 0 &&
+            (() => {
+              const totalWords = chapters.reduce((sum, c) => sum + c.words, 0);
+              const totalTarget = chapters.reduce((sum, c) => sum + (c.wordTarget ?? 0), 0);
+              const completeCount = chapters.filter((c) => c.status === 'complete').length;
+              const pct =
+                totalTarget > 0
+                  ? Math.min(100, Math.round((totalWords / totalTarget) * 100))
+                  : null;
+              return (
+                <section className="writing-cockpit" aria-label="Chapter progress">
+                  <div className="writing-cockpit-stats">
+                    <span>
+                      <strong>{totalWords.toLocaleString('en-GB')}</strong>
+                      {totalTarget > 0
+                        ? ` / ${totalTarget.toLocaleString('en-GB')} words (${String(pct)}%)`
+                        : ' words'}
+                    </span>
+                    <span className="hint">
+                      {completeCount} of {chapters.length} complete
+                    </span>
+                  </div>
+                  {pct !== null && (
+                    <div className="writing-progress-track" aria-hidden="true">
+                      <div className="writing-progress-fill" style={{ width: `${String(pct)}%` }} />
+                    </div>
+                  )}
+                  <div className="writing-cockpit-table-wrap">
+                    <table className="writing-cockpit-table">
+                      <thead>
+                        <tr>
+                          <th>Chapter</th>
+                          <th>Status</th>
+                          <th>Words</th>
+                          <th>Sources</th>
+                          <th>Mind map</th>
+                          <th>Open</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {chapters.map((ch, idx) => (
+                          <tr
+                            key={`${ch.target}-${String(idx)}`}
+                            className={section === ch.path ? 'active' : undefined}
+                          >
+                            <td>
+                              <span className="writing-chapter-select">{ch.title}</span>
+                            </td>
+                            <td>
+                              <span className={`writing-status status-${ch.status}`}>
+                                {ch.status}
+                              </span>
+                            </td>
+                            <td>
+                              {ch.words.toLocaleString('en-GB')}
+                              {ch.wordTarget !== null
+                                ? ` / ${ch.wordTarget.toLocaleString('en-GB')}`
+                                : ''}
+                            </td>
+                            <td className="hint">
+                              {[
+                                ch.evidenceCount > 0 ? `${String(ch.evidenceCount)} ev` : '',
+                                ch.analysesCount > 0 ? `${String(ch.analysesCount)} run` : '',
+                                ch.citationsCount > 0 ? `${String(ch.citationsCount)} cit` : '',
+                              ]
+                                .filter(Boolean)
+                                .join(' · ') || 'None'}
+                            </td>
+                            <td>
+                              {ch.mindMap ? (
+                                <button
+                                  type="button"
+                                  className="quiet"
+                                  onClick={() => void ctx.app.open(ch.mindMap)}
+                                >
+                                  {canvasLabel(ch.mindMap)}
+                                </button>
+                              ) : (
+                                <span className="hint">None</span>
+                              )}
+                            </td>
+                            <td>
+                              {ch.path ? (
+                                <button
+                                  type="button"
+                                  className="quiet"
+                                  onClick={() => void ctx.app.open(ch.path ?? '')}
+                                >
+                                  Draft
+                                </button>
+                              ) : (
+                                <span className="hint">Missing</span>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              );
+            })()}
           <div className="writing-layout">
             <section aria-label="Writing sections">
               <h2>{info.title}</h2>
@@ -229,7 +346,13 @@ export function WritingWorkspace({
               </details>
             </section>
             {section ? (
-              <SectionDesk key={section} ctx={ctx} path={section} items={items} />
+              <SectionDesk
+                key={section}
+                ctx={ctx}
+                path={section}
+                items={items}
+                canvases={canvases}
+              />
             ) : (
               <p className="hint">Choose a section to plan its aim and attach evidence.</p>
             )}

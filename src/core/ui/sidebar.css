@@ -243,3 +243,118 @@
   font: inherit;
   padding: 0.15rem 0.35rem;
 }
+
+/* Live sync status pill in the sidebar footer. */
+.sync-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.1rem 0.4rem 0.1rem 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sidebar-muted);
+  font-size: 0.72rem;
+  text-align: left;
+  cursor: pointer;
+}
+.sync-status-pill:hover {
+  color: var(--sidebar-text);
+}
+.sync-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--sidebar-muted);
+  flex-shrink: 0;
+}
+.sync-status-pill.tone-ok .sync-dot {
+  background: var(--section-green, #2e7d32);
+}
+.sync-status-pill.tone-busy .sync-dot {
+  background: var(--accent);
+}
+.sync-status-pill.tone-error .sync-dot {
+  background: var(--section-red, #b42318);
+}
+
+/* Tablet-friendly Quick Jump button beside sidebar-reveal when the sidebar is hidden. */
+.quick-jump-reveal {
+  position: fixed;
+  top: 0.75rem;
+  left: 3.1rem;
+  z-index: 5;
+}
+.tool-icon-bar ~ .quick-jump-reveal {
+  left: calc(50px + 3.1rem);
+}
+.shell.framed .quick-jump-reveal {
+  top: calc(32px + 0.75rem);
+}
+.shell:has(> .quick-jump-reveal) .top-bar,
+.shell:has(> .quick-jump-reveal) .module-view-header,
+.shell:has(> .quick-jump-reveal) .file-header {
+  padding-left: 5.25rem;
+}
+
+/* Quick Jump command palette rows. */
+.command-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  text-align: left;
+}
+.command-entry-main {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+.command-entry-kind {
+  flex-shrink: 0;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+/* Home Today widget: Continue where you left off strip. */
+.home-today {
+  display: grid;
+  gap: 0.75rem;
+}
+.home-resume {
+  display: grid;
+  gap: 0.35rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+}
+.home-resume-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.home-resume-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.home-resume-chip {
+  padding: 0.3rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.82rem;
+}
+
+/* Tablet touch targets & spacing polish. */
+@media (max-width: 1024px) {
+  .sidebar-nav .nav-item,
+  .favourites .nav-item {
+    min-height: 40px;
+  }
+  .home-resume-chip {
+    min-height: 36px;
+  }
+}

@@ -374,6 +374,47 @@ button.canvas-swatch[aria-pressed='true'] {
   font-size: 0.85rem;
 }
 
+.canvas-list-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+}
+
+.canvas-sort-toggle {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+
+.canvas-sort-toggle button[aria-pressed='true'] {
+  background: var(--accent-soft, color-mix(in srgb, var(--accent) 14%, transparent));
+  color: var(--text);
+  font-weight: 600;
+}
+
+.canvas-group-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.canvas-groups {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.canvas-group-head {
+  margin: 0 0 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
 .canvas-files {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
@@ -441,6 +482,20 @@ button.canvas-swatch[aria-pressed='true'] {
 .canvas-file-actions button:hover {
   background: var(--bg);
   color: var(--text);
+}
+
+@media (max-width: 1024px) {
+  .canvas-files {
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  }
+  .canvas-sort-toggle button,
+  .canvas-file-actions button {
+    min-height: 36px;
+    padding-inline: 0.7rem;
+  }
+  .canvas-toolbar button {
+    min-height: 36px;
+  }
 }
 
 /*

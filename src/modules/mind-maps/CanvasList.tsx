@@ -48,6 +48,44 @@ export function canvasName(path: string): string {
   return base.slice(0, base.length - CANVAS_ENDING.length);
 }
 
+export type CanvasSort = 'name' | 'recent';
+
+/** The folder a canvas lives in, formatted with chevrons, or "The vault" at the root. */
+export function canvasFolder(path: string): string {
+  const folder = path.split('/').slice(0, -1).join(' › ');
+  return folder === '' ? 'The vault' : folder;
+}
+
+/** Sorts canvases by natural name order (`01`, `02`, `10`) or most recently changed. */
+export function sortCanvases(entries: readonly DirEntry[], by: CanvasSort): DirEntry[] {
+  const copy = [...entries];
+  if (by === 'recent') {
+    return copy.sort((a, b) => (b.modified ?? 0) - (a.modified ?? 0));
+  }
+  return copy.sort((a, b) =>
+    canvasName(a.path).localeCompare(canvasName(b.path), undefined, {
+      numeric: true,
+      sensitivity: 'base',
+    }),
+  );
+}
+
+/** Groups canvases by folder, preserving folder natural order and item order inside each group. */
+export function groupCanvases(
+  entries: readonly DirEntry[],
+): { folder: string; items: DirEntry[] }[] {
+  const map = new Map<string, DirEntry[]>();
+  for (const entry of entries) {
+    const folder = canvasFolder(entry.path);
+    const list = map.get(folder) ?? [];
+    list.push(entry);
+    map.set(folder, list);
+  }
+  return [...map.entries()]
+    .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))
+    .map(([folder, items]) => ({ folder, items }));
+}
+
 /** Every canvas in one place, and a way to start a new one. */
 export function CanvasList({ ctx }: { ctx: ModuleContext }) {
   const [canvases, setCanvases] = useState<DirEntry[] | null>(null);
@@ -55,6 +93,8 @@ export function CanvasList({ ctx }: { ctx: ModuleContext }) {
   const [folder, setFolder] = useState('');
   const [name, setName] = useState('');
   const [template, setTemplate] = useState<keyof typeof starters | ''>('');
+  const [sortBy, setSortBy] = useState<CanvasSort>('name');
+  const [grouped, setGrouped] = useState(false);
   const [reads, setReads] = useState(0);
 
   useEffect(() => {
@@ -99,6 +139,40 @@ export function CanvasList({ ctx }: { ctx: ModuleContext }) {
       setName('');
     });
   };
+
+  const ordered = canvases ? sortCanvases(canvases, sortBy) : null;
+  const groups = ordered && grouped ? groupCanvases(ordered) : null;
+
+  const renderCard = (c: DirEntry) => (
+    <li key={c.path}>
+      <button type="button" onClick={() => void ctx.app.open(c.path)}>
+        <span className="canvas-file-name">{canvasName(c.path)}</span>
+        {!grouped && <span className="hint">{c.path.split('/').slice(0, -1).join(' › ')}</span>}
+      </button>
+      <span className="canvas-file-actions">
+        <button
+          type="button"
+          className="quiet"
+          aria-label={`Rename ${canvasName(c.path)}`}
+          onClick={() => void rename(c.path)}
+        >
+          Rename
+        </button>
+        <button
+          type="button"
+          className="quiet"
+          aria-label={`Delete ${canvasName(c.path)}`}
+          onClick={() =>
+            void ctx.app.askToRecycle({ path: c.path, name: canvasName(c.path) }).then((gone) => {
+              if (gone) setReads((n) => n + 1);
+            })
+          }
+        >
+          Delete
+        </button>
+      </span>
+    </li>
+  );
 
   return (
     <div className="canvas-list">
@@ -154,45 +228,58 @@ export function CanvasList({ ctx }: { ctx: ModuleContext }) {
         </button>
       </form>
 
-      {canvases === null ? (
+      {ordered !== null && ordered.length > 0 && (
+        <div className="canvas-list-controls" role="toolbar" aria-label="Canvas list order">
+          <div className="canvas-sort-toggle" role="group" aria-label="Sort canvases">
+            <button
+              type="button"
+              className="quiet"
+              aria-pressed={sortBy === 'name'}
+              onClick={() => {
+                setSortBy('name');
+              }}
+            >
+              Name
+            </button>
+            <button
+              type="button"
+              className="quiet"
+              aria-pressed={sortBy === 'recent'}
+              onClick={() => {
+                setSortBy('recent');
+              }}
+            >
+              Recent
+            </button>
+          </div>
+          <label className="canvas-group-toggle">
+            <input
+              type="checkbox"
+              checked={grouped}
+              onChange={(e) => {
+                setGrouped(e.target.checked);
+              }}
+            />
+            Group by folder
+          </label>
+        </div>
+      )}
+
+      {ordered === null ? (
         <p className="hint">Looking for canvases…</p>
-      ) : canvases.length === 0 ? (
+      ) : ordered.length === 0 ? (
         <p className="hint">No canvases yet. Name one above to start.</p>
-      ) : (
-        <ul className="canvas-files">
-          {canvases.map((c) => (
-            <li key={c.path}>
-              <button type="button" onClick={() => void ctx.app.open(c.path)}>
-                <span className="canvas-file-name">{canvasName(c.path)}</span>
-                <span className="hint">{c.path.split('/').slice(0, -1).join(' › ')}</span>
-              </button>
-              <span className="canvas-file-actions">
-                <button
-                  type="button"
-                  className="quiet"
-                  aria-label={`Rename ${canvasName(c.path)}`}
-                  onClick={() => void rename(c.path)}
-                >
-                  Rename
-                </button>
-                <button
-                  type="button"
-                  className="quiet"
-                  aria-label={`Delete ${canvasName(c.path)}`}
-                  onClick={() =>
-                    void ctx.app
-                      .askToRecycle({ path: c.path, name: canvasName(c.path) })
-                      .then((gone) => {
-                        if (gone) setReads((n) => n + 1);
-                      })
-                  }
-                >
-                  Delete
-                </button>
-              </span>
-            </li>
+      ) : groups !== null ? (
+        <div className="canvas-groups">
+          {groups.map((group) => (
+            <section key={group.folder} className="canvas-group">
+              <h3 className="canvas-group-head">{group.folder}</h3>
+              <ul className="canvas-files">{group.items.map(renderCard)}</ul>
+            </section>
           ))}
-        </ul>
+        </div>
+      ) : (
+        <ul className="canvas-files">{ordered.map(renderCard)}</ul>
       )}
     </div>
   );

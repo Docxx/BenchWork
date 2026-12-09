@@ -1249,6 +1249,21 @@ button.fly-tag-filter[aria-pressed='true'] {
   color: var(--muted);
 }
 
+@media (max-width: 1024px) {
+  .fly-head {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .fly-tabs {
+    overflow-x: auto;
+    max-width: 100%;
+  }
+  .fly-tabs button {
+    min-height: 38px;
+    white-space: nowrap;
+  }
+}
+
 .fly-filters {
   display: flex;
   flex-wrap: wrap;

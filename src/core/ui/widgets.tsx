@@ -3,6 +3,7 @@ import {
   CalendarDays,
   CalendarRange,
   Clock,
+  Folder,
   LayoutGrid,
   Link2,
   ListTree,
@@ -65,28 +66,61 @@ function TodayWidget() {
   const focusSearch = useApp((s) => s.focusSearch);
   const compact = useApp((s) => s.compact);
   const setDrawer = useApp((s) => s.setDrawer);
+  const recentPages = useApp((s) => s.recentPages);
+  const openPath = useApp((s) => s.openPath);
+  const progress = useApp((s) => s.indexProgress);
   const quickNote = useQuickNote();
+  const [resume, setResume] = useState<PageRef[]>([]);
+  useEffect(() => {
+    let live = true;
+    void recentPages(3).then((found) => {
+      if (live) setResume(found);
+    });
+    return () => {
+      live = false;
+    };
+  }, [recentPages, progress]);
   return (
-    <div className="home-actions">
-      <button type="button" className="home-action" onClick={() => void openToday()}>
-        <CalendarDays {...ICON} />
-        Today’s page
-      </button>
-      <button type="button" className="home-action" onClick={() => void quickNote()}>
-        <NotebookPen {...ICON} />
-        Quick note
-      </button>
-      <button
-        type="button"
-        className="home-action"
-        onClick={() => {
-          if (compact) setDrawer('sidebar');
-          focusSearch();
-        }}
-      >
-        <Search {...ICON} />
-        Search
-      </button>
+    <div className="home-today">
+      <div className="home-actions">
+        <button type="button" className="home-action" onClick={() => void openToday()}>
+          <CalendarDays {...ICON} />
+          Today’s page
+        </button>
+        <button type="button" className="home-action" onClick={() => void quickNote()}>
+          <NotebookPen {...ICON} />
+          Quick note
+        </button>
+        <button
+          type="button"
+          className="home-action"
+          onClick={() => {
+            if (compact) setDrawer('sidebar');
+            focusSearch();
+          }}
+        >
+          <Search {...ICON} />
+          Search
+        </button>
+      </div>
+      {resume.length > 0 && (
+        <div className="home-resume" aria-label="Continue where you left off">
+          <span className="home-resume-label">Continue</span>
+          <div className="home-resume-chips">
+            {resume.map((p) => (
+              <button
+                key={p.path}
+                type="button"
+                className="quiet home-resume-chip"
+                title={p.path}
+                onClick={() => void openPath(p.path)}
+              >
+                {p.title}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -150,13 +184,56 @@ function PageList({ pages, empty }: { pages: PageRef[]; empty: string }) {
 
 function PinnedWidget() {
   const { pinned } = useHomeLayout();
-  const pages = pinned.map((path) => ({
-    path,
-    title: pageTitle(path.split('/').at(-1) ?? path),
-    id: null,
-    type: 'page',
-  }));
-  return <PageList pages={pages} empty="Pin a page with the pin at the top of the page." />;
+  const favourites = useFavourites();
+  const openPath = useApp((s) => s.openPath);
+  const revealFolder = useApp((s) => s.revealFolder);
+  const selectEntry = useApp((s) => s.selectEntry);
+  const compact = useApp((s) => s.compact);
+  const setDrawer = useApp((s) => s.setDrawer);
+  const paths = useMemo(() => [...new Set([...pinned, ...favourites])], [pinned, favourites]);
+  if (paths.length === 0) {
+    return (
+      <p className="hint">
+        Pin a page at the top of the editor, or star a folder or file in the sidebar.
+      </p>
+    );
+  }
+  return (
+    <ul className="home-pages">
+      {paths.map((path) => {
+        const base = path.split('/').at(-1) ?? path;
+        const isFile = /\.[a-z0-9]+$/i.test(base);
+        const title = isFile
+          ? base.toLowerCase().endsWith('.canvas.json')
+            ? base.slice(0, -'.canvas.json'.length)
+            : pageTitle(base)
+          : base;
+        const where = path.split('/').slice(0, -1).join(' › ');
+        return (
+          <li key={path}>
+            <button
+              type="button"
+              onClick={() => {
+                if (isFile) {
+                  void openPath(path);
+                } else {
+                  if (compact) setDrawer('sidebar');
+                  void revealFolder(path).then(() => {
+                    selectEntry(path);
+                  });
+                }
+              }}
+            >
+              <span className="home-page-title">
+                {!isFile && <Folder size={14} strokeWidth={1.75} aria-hidden />} {title}
+              </span>
+              {where !== '' && <span className="home-page-detail">{where}</span>}
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
 
 function RecentWidget() {

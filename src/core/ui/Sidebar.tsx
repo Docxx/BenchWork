@@ -3,6 +3,7 @@ import {
   ArrowLeftRight,
   CalendarDays,
   Columns2,
+  Compass,
   House,
   PanelLeftClose,
   Plus,
@@ -17,6 +18,7 @@ import {
 import { useRef, useState } from 'react';
 import type { OpenVault } from '../vault/vaultService';
 import { useApp } from './AppStoreContext';
+import { updatedText } from './updated';
 import { FOLDER_SORT_NAMES, FOLDER_SORTS } from '../notebooks/sectionMeta';
 import { dockContents } from '../settings/layout';
 import { Dock, DockSplitter } from './Dock';
@@ -46,7 +48,15 @@ export function initials(name: string): string {
 
 const ICON = { size: 17, strokeWidth: 1.75, 'aria-hidden': true } as const;
 
-export function Sidebar({ vault, onCollapse }: { vault: OpenVault; onCollapse: () => void }) {
+export function Sidebar({
+  vault,
+  onCollapse,
+  onOpenCommands,
+}: {
+  vault: OpenVault;
+  onCollapse: () => void;
+  onOpenCommands?: () => void;
+}) {
   const refreshTree = useApp((s) => s.refreshTree);
   const rootFolder = useApp((s) => s.tree.folders['']);
   const setFolderSort = useApp((s) => s.setFolderSort);
@@ -133,6 +143,19 @@ export function Sidebar({ vault, onCollapse }: { vault: OpenVault; onCollapse: (
             Today
           </button>
         </li>
+        {onOpenCommands && (
+          <li>
+            <button
+              type="button"
+              className="nav-item"
+              title="Quick jump to pages, tools or commands (Ctrl+K)"
+              onClick={onOpenCommands}
+            >
+              <Compass {...ICON} />
+              Jump…
+            </button>
+          </li>
+        )}
         <SidebarTools />
         {conflicts > 0 && (
           <li>
@@ -293,7 +316,7 @@ export function Sidebar({ vault, onCollapse }: { vault: OpenVault; onCollapse: (
         </span>
         <div className="vault-card">
           <span className="vault-card-name">{name}</span>
-          <span className="vault-card-detail">Local vault</span>
+          <SyncStatusPill />
         </div>
         <button
           type="button"
@@ -347,6 +370,57 @@ function LeftDock() {
   );
 }
 
+/** Live sync status in the sidebar footer; click to sync now or open Sync settings. */
+function SyncStatusPill() {
+  const relay = useApp((s) => s.relaySync);
+  const desktop = useApp((s) => s.desktopSync);
+  const syncCloudNow = useApp((s) => s.syncCloudNow);
+  const openSettings = useApp((s) => s.openSettings);
+
+  let label = 'Local vault';
+  let tone: 'idle' | 'busy' | 'ok' | 'error' = 'idle';
+  let title = 'Open Sync settings';
+  let onClick = () => {
+    void openSettings('sync');
+  };
+
+  if (relay.enabled) {
+    if (relay.busy) {
+      label = 'Syncing…';
+      tone = 'busy';
+      title = relay.progress || 'Cloud sync is running';
+    } else if (relay.error) {
+      label = 'Sync issue';
+      tone = 'error';
+      title = relay.error;
+    } else {
+      const when = relay.lastSync ? updatedText(relay.lastSync) : '';
+      label = when ? `Synced · ${when}` : 'Synced';
+      tone = 'ok';
+      title = 'Cloud sync is up to date. Click to sync now.';
+      onClick = () => {
+        void syncCloudNow();
+      };
+    }
+  } else if (desktop.mode !== 'off') {
+    label = desktop.busy ? 'Syncing…' : 'Desktop sync';
+    tone = desktop.error ? 'error' : desktop.busy ? 'busy' : 'ok';
+    title = desktop.error || 'Desktop sync active. Click to open Sync settings.';
+  }
+
+  return (
+    <button
+      type="button"
+      className={`vault-card-detail sync-status-pill tone-${tone}`}
+      title={title}
+      onClick={onClick}
+    >
+      <span className="sync-dot" aria-hidden="true" />
+      <span>{label}</span>
+    </button>
+  );
+}
+
 /** Notebooks, sections and pages starred to be at hand; kept in the vault. */
 function Favourites() {
   const favourites = useFavourites();
@@ -364,8 +438,9 @@ function Favourites() {
       </div>
       <ul>
         {favourites.map((path) => {
-          const page = path.toLowerCase().endsWith('.md');
-          const name = (path.split('/').at(-1) ?? path).replace(/\.md$/i, '');
+          const base = path.split('/').at(-1) ?? path;
+          const isFile = /\.[a-z0-9]+$/i.test(base);
+          const name = base.replace(/\.(md|canvas\.json)$/i, '');
           return (
             <li key={path}>
               <button
@@ -373,7 +448,7 @@ function Favourites() {
                 className="nav-item"
                 title={path}
                 onClick={() => {
-                  if (page) void openPath(path);
+                  if (isFile) void openPath(path);
                   else {
                     void revealFolder(path).then(() => {
                       selectEntry(path);
@@ -381,7 +456,7 @@ function Favourites() {
                   }
                 }}
               >
-                {page ? <FileText {...ICON} /> : <Folder {...ICON} />}
+                {isFile ? <FileText {...ICON} /> : <Folder {...ICON} />}
                 <span className="favourite-name">{name}</span>
               </button>
               <button

@@ -1,4 +1,4 @@
-import { PanelLeftOpen } from 'lucide-react';
+import { PanelLeftOpen, Search } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { handlerFor } from '../modules/contributions';
 import { PANEL_WIDTH, SIDEBAR_WIDTH } from '../settings/appearance';
@@ -137,6 +137,9 @@ export function Shell({ vault }: { vault: OpenVault }) {
               if (compact) setDrawer(null);
               else setSidebarOpen(false);
             }}
+            onOpenCommands={() => {
+              setShowCommands(true);
+            }}
           />
           {!compact && (
             <ResizeEdge
@@ -150,18 +153,31 @@ export function Shell({ vault }: { vault: OpenVault }) {
           )}
         </>
       ) : (
-        <button
-          type="button"
-          className="icon-button sidebar-reveal"
-          title="Show the sidebar"
-          aria-label="Show the sidebar"
-          onClick={() => {
-            if (compact) setDrawer('sidebar');
-            else setSidebarOpen(true);
-          }}
-        >
-          <PanelLeftOpen size={17} strokeWidth={1.75} aria-hidden />
-        </button>
+        <>
+          <button
+            type="button"
+            className="icon-button sidebar-reveal"
+            title="Show the sidebar"
+            aria-label="Show the sidebar"
+            onClick={() => {
+              if (compact) setDrawer('sidebar');
+              else setSidebarOpen(true);
+            }}
+          >
+            <PanelLeftOpen size={17} strokeWidth={1.75} aria-hidden />
+          </button>
+          <button
+            type="button"
+            className="icon-button quick-jump-reveal"
+            title="Quick jump (Ctrl+K)"
+            aria-label="Quick jump"
+            onClick={() => {
+              setShowCommands(true);
+            }}
+          >
+            <Search size={16} strokeWidth={1.75} aria-hidden />
+          </button>
+        </>
       )}
       <main className="shell-main">
         {view === 'settings' ? (

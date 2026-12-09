@@ -71,11 +71,86 @@
   padding: 16px;
   border-left: 3px solid var(--accent);
 }
+.writing-cockpit {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.writing-cockpit-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.writing-progress-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+.writing-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 150ms ease;
+}
+.writing-cockpit-table-wrap {
+  overflow-x: auto;
+}
+.writing-cockpit-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.writing-cockpit-table th,
+.writing-cockpit-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+}
+.writing-cockpit-table th {
+  font-size: 0.78rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+.writing-cockpit-table tr.active {
+  background: var(--accent-soft);
+}
+.writing-chapter-select {
+  padding: 2px 4px;
+  font-weight: 600;
+  text-align: left;
+}
+.writing-status {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  background: var(--bg);
+  color: var(--muted);
+}
+.writing-status.status-complete {
+  background: color-mix(in srgb, var(--section-green, #2e7d32) 16%, transparent);
+  color: var(--text);
+}
+.writing-status.status-drafting,
+.writing-status.status-review {
+  background: var(--accent-soft);
+  color: var(--text);
+}
 @media (max-width: 1000px) {
   .writing-layout {
     grid-template-columns: 1fr;
   }
   .writing-section-desk {
     padding: 14px;
+  }
+  .writing-cockpit {
+    padding: 12px;
   }
 }
