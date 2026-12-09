@@ -1248,3 +1248,36 @@ button.fly-tag-filter[aria-pressed='true'] {
 .fly-finding-gap {
   color: var(--muted);
 }
+
+.fly-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  align-items: flex-start;
+}
+
+.fly-clear-filters {
+  margin-bottom: 0.75rem;
+}
+
+.fly-export {
+  display: inline-flex;
+  gap: 0.35rem;
+  margin-left: auto;
+}
+
+.fly-count {
+  margin: 0 0 0.35rem;
+}
+
+.fly-archive {
+  margin-top: 1.5rem;
+}
+
+.fly-archive-toggle {
+  margin-bottom: 0.5rem;
+}
+
+.fly-saved {
+  margin: 0 0 0.75rem;
+}
