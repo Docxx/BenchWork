@@ -376,31 +376,71 @@ button.canvas-swatch[aria-pressed='true'] {
 
 .canvas-files {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 0.6rem;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 0.75rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.canvas-files button {
-  display: grid;
-  gap: 0.2rem;
-  width: 100%;
-  padding: 0.75rem;
+.canvas-files li {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
-  color: var(--text);
-  text-align: left;
+  overflow: hidden;
+  transition: border-color 120ms ease;
 }
 
-.canvas-files button:hover {
+.canvas-files li:hover {
   border-color: var(--accent);
+}
+
+.canvas-files li > button:first-child {
+  display: grid;
+  align-content: start;
+  gap: 0.3rem;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  padding: 0.85rem 0.9rem 0.65rem;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
 }
 
 .canvas-file-name {
   font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.canvas-file-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  padding: 0.35rem 0.6rem 0.45rem;
+  border-top: 1px solid var(--border);
+}
+
+.canvas-file-actions button {
+  width: auto;
+  padding: 0.2rem 0.55rem;
+  border: 0;
+  border-radius: calc(var(--radius) - 2px);
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.canvas-file-actions button:hover {
+  background: var(--bg);
+  color: var(--text);
 }
 
 /*
@@ -569,18 +609,4 @@ svg.mind-map-area.markmap[style*='background-color'] {
   :is(.react-flow__node, .react-flow__edge, .react-flow__edges, .react-flow__nodesselection),
 .canvas-board.pan-locked :is(.react-flow__node, .react-flow__edge) * {
   pointer-events: none;
-}
-
-.canvas-files li {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-.canvas-files li > button:first-child {
-  flex: 1;
-  min-width: 0;
-}
-.canvas-file-actions {
-  display: flex;
-  gap: 0.15rem;
 }
