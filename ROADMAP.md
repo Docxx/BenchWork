@@ -69,6 +69,7 @@ architecture is in [SPEC.md](SPEC.md) and feature guides are in `docs/`.
 
 - [x] One home per fact: role, pathway, induction, readout, what the transgenes show, other names, vials, quarantine end, when it was last checked, and what is taken on trust
 - [x] Fly lines page built from the stock records, written only between its markers
+- [x] Stock list: dead stocks move to an archive, filters by kind (Gal4, GeneSwitch, UAS and more) and use, export as Excel or PDF, no flip or place columns
 - [x] Check records, run when asked: lines entered twice, lines named with no record, places that disagree, and what a stand-in could not find
 - [ ] Check records run against the real 25 stocks on the PC, and the three known index errors answered
 - [ ] Stocks imported from the Drosophila Lab Manager export

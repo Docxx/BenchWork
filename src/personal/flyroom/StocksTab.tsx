@@ -2,7 +2,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import type { ModuleContext } from '@core/api';
 import { CHROMOSOMES, formatPair, parseGenotype } from './genetics';
 import { GenotypeView } from './GenotypeView';
-import { STOCK_ROLES, STOCK_STATUSES, stocksFromCsv, type Stock } from './records';
+import { STOCK_ROLES, STOCK_STATUSES, stocksFromCsv, type Stock, type StockRole } from './records';
 import {
   describe,
   type Description,
@@ -15,8 +15,20 @@ import {
   type CentreLink,
 } from './links';
 import { addDays } from './schedule';
+import { exportName, stocksPdf, stockTable, stocksWorkbook } from './stockExport';
+import {
+  emptyFilter,
+  filtering,
+  filterStocks,
+  STOCK_KINDS,
+  type StockFilter,
+  type StockKind,
+} from './stockFilter';
 import { makeStockLabel, makeStockLabels } from './stockLabel';
 import { today, useFly, type FlyStore } from './store';
+
+/** Where exported stock lists are saved, beside the stocks. */
+const REPORT_FOLDER = 'Fly room/Reports';
 
 /** A date as people read it. */
 export function dayLabel(day: string): string {
@@ -770,25 +782,49 @@ export function StocksTab({
     setFollowed(true);
     setOpen(scanned.path);
   }
+  const [kinds, setKinds] = useState<StockKind[]>([]);
+  const [roles, setRoles] = useState<StockRole[]>([]);
   const [tags, setTags] = useState<string[]>([]);
+  const [archiveOpen, setArchiveOpen] = useState(false);
   /** Stocks ticked for a sheet of vial labels, by path. */
   const [picked, setPicked] = useState<string[]>([]);
   const [labelProblem, setLabelProblem] = useState<string | null>(null);
-  const q = query.trim().toLowerCase();
-  const day = today();
+  const [exporting, setExporting] = useState(false);
+  /** The last list exported, by vault path. */
+  const [saved, setSaved] = useState<string | null>(null);
   const allTags = [...new Set(stocks.flatMap((s) => s.tags))].sort((a, b) =>
     a.localeCompare(b, undefined, { sensitivity: 'base' }),
   );
-  const shown = stocks.filter(
-    (s) =>
-      (status === 'All' || s.status === status) &&
-      tags.every((t) => s.tags.includes(t)) &&
-      (q === '' ||
-        `${s.name} ${s.aka.join(' ')} ${s.role} ${s.genotype} ${s.source} ${s.number} ${s.location} ${s.notes} ${s.tags.join(' ')} ${s.pathway.join(' ')}`
-          .toLowerCase()
-          .includes(q)),
+  const allRoles = STOCK_ROLES.filter((r) =>
+    stocks.some((s) => s.role === r && s.role !== 'Other'),
   );
+  const filter: StockFilter = { query, status, kinds, roles, tags };
+  const shown = filterStocks(stocks, filter);
+  const archived = filterStocks(stocks, filter, { archived: true });
+  const narrowed = filtering(filter);
   const current = stocks.find((s) => s.path === open) ?? null;
+
+  /** Saves what the list is showing beside the stocks. */
+  const exportList = async (as: 'xlsx' | 'pdf') => {
+    setLabelProblem(null);
+    setSaved(null);
+    setExporting(true);
+    try {
+      const day = today();
+      const table = stockTable(shown);
+      const title = narrowed ? 'Fly stocks (filtered)' : 'Fly stocks';
+      const bytes =
+        as === 'xlsx' ? await stocksWorkbook(table) : await stocksPdf(table, title, day);
+      await ctx.vault.ensureDir(REPORT_FOLDER);
+      const name = await ctx.vault.freeName(REPORT_FOLDER, exportName(title, day), `.${as}`);
+      await ctx.vault.writeBytes(`${REPORT_FOLDER}/${name}`, bytes);
+      setSaved(`${REPORT_FOLDER}/${name}`);
+    } catch (err) {
+      setLabelProblem(err instanceof Error ? err.message : 'Could not make that file. Try again.');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const create = async () => {
     const name = await ctx.app.askText({ title: 'New stock', label: 'Name' });
@@ -802,6 +838,22 @@ export function StocksTab({
   };
 
   if (!loaded) return <p className="hint">Reading…</p>;
+  const toggle = <T,>(list: T[], item: T, set: (next: T[]) => void) => {
+    set(list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
+  };
+  const rows = (list: Stock[], label: string) => (
+    <StockRows
+      label={label}
+      stocks={list}
+      store={store}
+      open={open}
+      picked={picked}
+      onOpen={(path) => {
+        setOpen(path === open ? null : path);
+      }}
+      onPick={setPicked}
+    />
+  );
   return (
     <section aria-label="Stocks">
       <div className="fly-bar">
@@ -822,7 +874,7 @@ export function StocksTab({
           }}
         >
           <option>All</option>
-          {STOCK_STATUSES.map((s) => (
+          {STOCK_STATUSES.filter((s) => s !== 'Dead').map((s) => (
             <option key={s}>{s}</option>
           ))}
         </select>
@@ -830,6 +882,26 @@ export function StocksTab({
           New stock
         </button>
         <ImportButton store={store} />
+        <span className="fly-export" role="group" aria-label="Export the list">
+          <button
+            type="button"
+            className="quiet"
+            disabled={exporting || shown.length === 0}
+            title="Saves the stocks shown as an Excel file in Fly room/Reports"
+            onClick={() => void exportList('xlsx')}
+          >
+            Export Excel
+          </button>
+          <button
+            type="button"
+            className="quiet"
+            disabled={exporting || shown.length === 0}
+            title="Saves the stocks shown as a PDF in Fly room/Reports"
+            onClick={() => void exportList('pdf')}
+          >
+            Export PDF
+          </button>
+        </span>
       </div>
       {picked.length > 0 && (
         <div className="fly-bar fly-picked" role="group" aria-label="Stocks picked for labels">
@@ -859,28 +931,94 @@ export function StocksTab({
           </button>
         </div>
       )}
+      {saved !== null && (
+        <p className="hint fly-saved" role="status">
+          Saved to {saved}.{' '}
+          <button
+            type="button"
+            className="quiet"
+            onClick={() =>
+              void ctx.app.open(saved, {
+                returnTo: { id: 'flyroom.view', label: 'Fly room', param: 'stocks' },
+              })
+            }
+          >
+            Open
+          </button>
+        </p>
+      )}
       {labelProblem !== null && (
         <p className="notice" role="alert">
           {labelProblem}
         </p>
       )}
-      {allTags.length > 0 && (
-        <div className="fly-tags" role="group" aria-label="Show stocks tagged">
-          {allTags.map((t) => (
+      <div className="fly-filters">
+        <div className="fly-tags" role="group" aria-label="Show stocks that are">
+          {STOCK_KINDS.map((k) => (
             <button
-              key={t}
+              key={k}
               type="button"
               className="fly-tag-filter"
-              aria-pressed={tags.includes(t)}
+              aria-pressed={kinds.includes(k)}
               onClick={() => {
-                setTags(tags.includes(t) ? tags.filter((x) => x !== t) : [...tags, t]);
+                toggle(kinds, k, setKinds);
               }}
             >
-              {t}
+              {k}
             </button>
           ))}
         </div>
-      )}
+        {allRoles.length > 0 && (
+          <div className="fly-tags" role="group" aria-label="Show stocks kept as">
+            {allRoles.map((r) => (
+              <button
+                key={r}
+                type="button"
+                className="fly-tag-filter"
+                aria-pressed={roles.includes(r)}
+                onClick={() => {
+                  toggle(roles, r, setRoles);
+                }}
+              >
+                {r}
+              </button>
+            ))}
+          </div>
+        )}
+        {allTags.length > 0 && (
+          <div className="fly-tags" role="group" aria-label="Show stocks tagged">
+            {allTags.map((t) => (
+              <button
+                key={t}
+                type="button"
+                className="fly-tag-filter"
+                aria-pressed={tags.includes(t)}
+                onClick={() => {
+                  toggle(tags, t, setTags);
+                }}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+        )}
+        {narrowed && (
+          <button
+            type="button"
+            className="quiet fly-clear-filters"
+            onClick={() => {
+              const none = emptyFilter();
+              setQuery(none.query);
+              setStatus(none.status);
+              setKinds(none.kinds);
+              setRoles(none.roles);
+              setTags(none.tags);
+            }}
+          >
+            Show all
+          </button>
+        )}
+      </div>
       {labelCode && !scanned && (
         <p role="status" className="hint">
           No stock has the label code {labelCode}. It may be in another vault.
@@ -903,93 +1041,129 @@ export function StocksTab({
           {stocks.length === 0 ? 'No stocks yet. Add one, or import a CSV.' : 'Nothing matches.'}
         </p>
       ) : (
-        <div className="fly-scroll">
-          <table className="fly-table">
-            <thead>
-              <tr>
-                <th>
-                  <span className="sr-only">Pick for labels</span>
-                </th>
-                <th>Name</th>
-                <th>Genotype</th>
-                <th>Source</th>
-                <th>Where</th>
-                <th>Vials</th>
-                <th>Status</th>
-                <th>Next flip</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((s) => {
-                const next = nextFlip(s);
-                return (
-                  <tr key={s.path} aria-selected={s.path === open}>
-                    <td>
-                      <input
-                        type="checkbox"
-                        aria-label={`Pick ${s.name} for labels`}
-                        checked={picked.includes(s.path)}
-                        onChange={(e) => {
-                          setPicked(
-                            e.target.checked
-                              ? [...picked, s.path]
-                              : picked.filter((p) => p !== s.path),
-                          );
-                        }}
-                      />
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        className="fly-name"
-                        aria-expanded={s.path === open}
-                        onClick={() => {
-                          setOpen(s.path === open ? null : s.path);
-                        }}
-                      >
-                        {s.name}
-                      </button>
-                      {s.tags.length > 0 && (
-                        <span className="fly-row-tags">{s.tags.join(', ')}</span>
-                      )}
-                    </td>
-                    <td>
-                      <GenotypeView genotype={s.genotype} compact />
-                    </td>
-                    <td>
-                      {s.source}
-                      {s.number !== '' && <span className="hint"> {s.number}</span>}
-                    </td>
-                    <td>{s.location}</td>
-                    <td>{s.vials === null ? '' : s.vials}</td>
-                    <td>
-                      <select
-                        className={`fly-status ${s.status.toLowerCase()}`}
-                        aria-label={`Status of ${s.name}`}
-                        value={s.status}
-                        onChange={(e) => void store.update(s.path, { status: e.target.value })}
-                      >
-                        {STOCK_STATUSES.map((x) => (
-                          <option key={x}>{x}</option>
-                        ))}
-                      </select>
-                    </td>
-                    <td>
-                      {next === null ? (
-                        ''
-                      ) : (
-                        <span className={next <= day ? 'flip-due late' : 'flip-due'}>
-                          {dayLabel(next)}
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <>
+          {narrowed && (
+            <p className="hint fly-count" role="status">
+              {shown.length} of {stocks.length - stocks.filter((s) => s.status === 'Dead').length}{' '}
+              stocks
+            </p>
+          )}
+          {rows(shown, 'Stocks')}
+        </>
+      )}
+      {stocks.some((s) => s.status === 'Dead') && (
+        <section className="fly-archive" aria-label="Archive">
+          <button
+            type="button"
+            className="quiet fly-archive-toggle"
+            aria-expanded={archiveOpen}
+            onClick={() => {
+              setArchiveOpen(!archiveOpen);
+            }}
+          >
+            Archive ({archived.length})
+          </button>
+          {archiveOpen && (
+            <>
+              <p className="hint">
+                Stocks marked Dead. Their files are kept; set a status to bring one back.
+              </p>
+              {archived.length === 0 ? (
+                <p className="hint">Nothing in the archive matches.</p>
+              ) : (
+                rows(archived, 'Archived stocks')
+              )}
+            </>
+          )}
+        </section>
       )}
     </section>
+  );
+}
+
+/** A table of stocks: pick for labels, open, and change status in place. */
+function StockRows({
+  label,
+  stocks,
+  store,
+  open,
+  picked,
+  onOpen,
+  onPick,
+}: {
+  label: string;
+  stocks: Stock[];
+  store: FlyStore;
+  open: string | null;
+  picked: string[];
+  onOpen: (path: string) => void;
+  onPick: (paths: string[]) => void;
+}) {
+  return (
+    <div className="fly-scroll">
+      <table className="fly-table" aria-label={label}>
+        <thead>
+          <tr>
+            <th>
+              <span className="sr-only">Pick for labels</span>
+            </th>
+            <th>Name</th>
+            <th>Genotype</th>
+            <th>Source</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {stocks.map((s) => (
+            <tr key={s.path} aria-selected={s.path === open}>
+              <td>
+                <input
+                  type="checkbox"
+                  aria-label={`Pick ${s.name} for labels`}
+                  checked={picked.includes(s.path)}
+                  onChange={(e) => {
+                    onPick(
+                      e.target.checked ? [...picked, s.path] : picked.filter((p) => p !== s.path),
+                    );
+                  }}
+                />
+              </td>
+              <td>
+                <button
+                  type="button"
+                  className="fly-name"
+                  aria-expanded={s.path === open}
+                  onClick={() => {
+                    onOpen(s.path);
+                  }}
+                >
+                  {s.name}
+                </button>
+                {s.tags.length > 0 && <span className="fly-row-tags">{s.tags.join(', ')}</span>}
+              </td>
+              <td>
+                <GenotypeView genotype={s.genotype} compact />
+              </td>
+              <td>
+                {s.source}
+                {s.number !== '' && <span className="hint"> {s.number}</span>}
+              </td>
+              <td>
+                <select
+                  className={`fly-status ${s.status.toLowerCase()}`}
+                  aria-label={`Status of ${s.name}`}
+                  value={s.status}
+                  onChange={(e) => void store.update(s.path, { status: e.target.value })}
+                >
+                  {STOCK_STATUSES.map((x) => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

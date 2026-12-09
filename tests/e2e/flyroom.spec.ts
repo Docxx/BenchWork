@@ -89,6 +89,18 @@ test('tags filter stocks, status changes from the list, and the views change', a
     .poll(() => file(page, 'Fly room/Stocks/Myd88-KO-CyO.flystock.yaml'))
     .toContain('status: Dead');
 
+  // A dead stock leaves the list for the archive, file and all kept.
+  const list = view.getByRole('table', { name: 'Stocks', exact: true });
+  await expect(list.getByRole('button', { name: 'Myd88-KO-CyO' })).toHaveCount(0);
+  await expect(view.locator('.fly-table').first().locator('tbody tr')).toHaveCount(2);
+  await view.getByRole('button', { name: 'Archive (1)' }).click();
+  const archive = view.getByRole('table', { name: 'Archived stocks' });
+  await expect(archive.getByRole('button', { name: 'Myd88-KO-CyO' })).toBeVisible();
+  // Brought back by giving it a status again.
+  await archive.getByLabel('Status of Myd88-KO-CyO').selectOption('Quarantine');
+  await expect(list.getByRole('button', { name: 'Myd88-KO-CyO' })).toBeVisible();
+  await expect(view.getByRole('region', { name: 'Archive' })).toHaveCount(0);
+
   // A tag, then the list filtered by it.
   await view.getByRole('button', { name: 'Myd88-KO-CyO' }).click();
   const editor = view.getByRole('region', { name: 'Stock Myd88-KO-CyO' });
@@ -629,4 +641,56 @@ test('designs a scheme from two lines, and saves it as a line plan', async ({ pa
   await expect(page.getByRole('region', { name: 'Fly Room work queue' })).toContainText(
     'LC.a ; Rel.His6',
   );
+});
+
+test('stocks filter by kind, and the list exports as Excel and PDF', async ({ page }) => {
+  const view = page.locator('.fly-view');
+  await view.getByLabel('CSV file of stocks').setInputFiles({
+    name: 'stocks.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(CSV),
+  });
+  await expect(view.getByRole('status')).toHaveText('3 stocks added.');
+
+  // No next flip, place or vial columns in the list.
+  const list = view.getByRole('table', { name: 'Stocks', exact: true });
+  await expect(list.getByRole('columnheader')).toHaveText([
+    'Pick for labels',
+    'Name',
+    'Genotype',
+    'Source',
+    'Status',
+  ]);
+
+  const kinds = view.getByRole('group', { name: 'Show stocks that are' });
+  await kinds.getByRole('button', { name: 'Gal80' }).click();
+  await expect(list.locator('tbody tr')).toHaveCount(1);
+  await expect(list.getByRole('button', { name: 'elav-Gal4; tub-Gal80ts' })).toBeVisible();
+  await kinds.getByRole('button', { name: 'Balancer' }).click();
+  await expect(list.locator('tbody tr')).toHaveCount(3);
+  await expect(view.getByText('3 of 3 stocks')).toBeVisible();
+  await kinds.getByRole('button', { name: 'Gal80' }).click();
+  await view.getByLabel('Show', { exact: true }).selectOption('Quarantine');
+  await expect(list.locator('tbody tr')).toHaveCount(1);
+
+  // Export what is shown.
+  await view.getByRole('button', { name: 'Export Excel' }).click();
+  await expect(view.getByRole('status').filter({ hasText: 'Saved to' })).toContainText('.xlsx');
+  await view.getByRole('button', { name: 'Export PDF' }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        Object.keys(window.__benchworkMemory?.snapshot() ?? {})
+          .filter((p) => p.includes('Fly room/Reports/'))
+          .map((p) => p.replace(/\d{4}-\d{2}-\d{2}/, 'DAY'))
+          .sort(),
+      ),
+    )
+    .toEqual([
+      'Fly room/Reports/Fly stocks (filtered) DAY.pdf',
+      'Fly room/Reports/Fly stocks (filtered) DAY.xlsx',
+    ]);
+
+  await view.getByRole('button', { name: 'Show all' }).click();
+  await expect(list.locator('tbody tr')).toHaveCount(3);
 });
