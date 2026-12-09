@@ -35,5 +35,7 @@ try {
   if ($LASTEXITCODE -ne 0) { throw 'Catalogue upload failed.' }
   & ssh @publishOptions "root@$Server" 'chmod 644 /var/lib/benchwork-relay/updates/latest.json.partial && mv /var/lib/benchwork-relay/updates/latest.json.partial /var/lib/benchwork-relay/updates/latest.json'
   if ($LASTEXITCODE -ne 0) { throw 'Could not activate the new update catalogue.' }
+  # Keep only the newly published BenchWork installers so old APKs do not fill the droplet.
+  & ssh @publishOptions "root@$Server" "find /var/lib/benchwork-relay/updates -maxdepth 1 -type f -name 'BenchWork_*' ! -name 'BenchWork_${Version}_*' -delete"
 } finally { Remove-Item -LiteralPath $temporary -Force -ErrorAction SilentlyContinue }
 Write-Output "Published BenchWork $Version for Windows and Android."

@@ -26,7 +26,7 @@ import sys
 import tarfile
 import tempfile
 
-KEEP = 14
+KEEP = 3
 PREFIX = 'benchwork-relay-'
 SUFFIX = '.tar.gz'
 
@@ -61,6 +61,8 @@ def back_up(config_path: Path, folder: Path, keep: int, now: datetime.datetime) 
     database = Path(config['database'])
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     os.umask(0o077)
+    for stale in folder.glob(f'.{PREFIX}*{SUFFIX}.partial'):
+        stale.unlink(missing_ok=True)
     stamp = now.strftime('%Y%m%d-%H%M%S')
     final = folder / f'{PREFIX}{stamp}{SUFFIX}'
     with tempfile.TemporaryDirectory(dir=folder) as work:

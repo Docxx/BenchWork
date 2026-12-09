@@ -78,8 +78,13 @@ class BackupTest(unittest.TestCase):
         copy.close()
 
     def test_keeps_only_the_newest(self):
+        self.assertEqual(backup.KEEP, 3)
+        self.out.mkdir(parents=True, exist_ok=True)
+        stale = self.out / '.benchwork-relay-20261101-033000.tar.gz.partial'
+        stale.write_bytes(b'interrupted')
         for day in range(1, 6):
-            backup.back_up(self.config, self.out, 3, self.at(day))
+            backup.back_up(self.config, self.out, backup.KEEP, self.at(day))
+        self.assertFalse(stale.exists())
         self.assertEqual(
             sorted(p.name for p in self.out.glob('*.tar.gz')),
             [
