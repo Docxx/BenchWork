@@ -4,10 +4,41 @@ param(
   [Parameter(Mandatory=$true)][string]$AndroidApk,
   [Parameter(Mandatory=$true)][string]$SshKey,
   [string]$Server = '178.62.50.124',
-  [string]$Notes = 'BenchWork update'
+  [string]$Notes = 'BenchWork update',
+  # Only for a deliberate public build: skips the check for Fly room and Labels.
+  [switch]$WithoutPersonalModules
 )
 $ErrorActionPreference = 'Stop'
 if ($Version -notmatch '^\d+\.\d+\.\d+$' -or $Server -notmatch '^\d+\.\d+\.\d+\.\d+$') { throw 'Use a release version and an IPv4 server address.' }
+
+# The personal modules are only built in when .env.local has VITE_PERSONAL=1.
+# A build without them would remove Fly room and Labels from every device
+# that updates, so check both builds before anything is uploaded.
+function Test-PersonalModules([byte[]]$Bytes) {
+  $text = [System.Text.Encoding]::ASCII.GetString($Bytes)
+  return $text.Contains('assets/flyroom-') -and $text.Contains('assets/labels-')
+}
+if (-not $WithoutPersonalModules) {
+  $installer = (Resolve-Path -LiteralPath $WindowsInstaller).Path
+  # The installer is compressed; the app it was made from sits three folders up.
+  $windowsApp = Join-Path (Split-Path (Split-Path (Split-Path $installer))) 'benchwork.exe'
+  if (-not (Test-Path -LiteralPath $windowsApp)) { throw "Cannot check the Windows build: use the installer from src-tauri	argeteleaseundle
+sis, next to the benchwork.exe it was built from." }
+  if ((Get-Item -LiteralPath $windowsApp).LastWriteTime -lt (Get-Item -LiteralPath $installer).LastWriteTime.AddMinutes(-30)) { throw "The benchwork.exe beside the installer is older than it, so the check would not be of this build. Build again." }
+  if (-not (Test-PersonalModules ([System.IO.File]::ReadAllBytes($windowsApp)))) { throw 'The Windows build has no Fly room or Labels. Put VITE_PERSONAL=1 in .env.local and build again. Nothing was published.' }
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  $apk = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $AndroidApk).Path)
+  try {
+    $found = $false
+    foreach ($entry in $apk.Entries | Where-Object { $_.FullName -like 'lib/arm64-v8a/*.so' }) {
+      $memory = New-Object System.IO.MemoryStream
+      $stream = $entry.Open()
+      try { $stream.CopyTo($memory) } finally { $stream.Dispose() }
+      if (Test-PersonalModules $memory.ToArray()) { $found = $true; break }
+    }
+  } finally { $apk.Dispose() }
+  if (-not $found) { throw 'The Android build has no Fly room or Labels. Put VITE_PERSONAL=1 in .env.local and build the APK again. Nothing was published.' }
+}
 $publishAssets = @(
   @{ source = (Resolve-Path -LiteralPath $WindowsInstaller).Path; name = "BenchWork_${Version}_x64-setup.exe" },
   @{ source = (Resolve-Path -LiteralPath $AndroidApk).Path; name = "BenchWork_${Version}_arm64.apk" }
