@@ -596,3 +596,35 @@ test('capture, find, resize and paste images on a canvas', async ({ page }) => {
     .poll(async () => (await read()).items.filter((item) => item.kind === 'image').length)
     .toBe(2);
 });
+
+test('a canvas is exported as a PDF, whole or snipped from a zoomed-out view', async ({ page }) => {
+  await tree(page).getByRole('treeitem', { name: 'Lab' }).click();
+  await tree(page).getByRole('treeitem', { name: 'Board' }).click();
+  const board = page.getByLabel('Canvas', { exact: true });
+  await expect(board.locator('.react-flow__node')).toHaveCount(2);
+  const files = () => page.evaluate(() => window.__benchworkMemory?.snapshot() ?? {});
+
+  // The whole canvas, saved beside the canvas file.
+  await page.getByRole('button', { name: 'Export PDF' }).click();
+  await expect(page.getByRole('status')).toContainText('Saved as Lab/Board.pdf');
+  expect((await files())['Lab/Board.pdf']).toMatch(/^\[binary \d+ bytes\]$/);
+
+  // A part of it, dragged out while the whole map is in view. The part is
+  // read from the file, not the screen, so zoom does not touch its sharpness.
+  await page.getByRole('button', { name: 'Zoom out' }).click();
+  await page.getByRole('button', { name: 'Snip to PDF' }).click();
+  const area = await board.boundingBox();
+  if (!area) throw new Error('Missing board');
+  await page.mouse.move(area.x + 40, area.y + 40);
+  await page.mouse.down();
+  await page.mouse.move(area.x + 260, area.y + 200, { steps: 10 });
+  await page.mouse.up();
+  await expect(page.getByRole('status')).toContainText('Saved as Lab/Board snip.pdf');
+  expect((await files())['Lab/Board snip.pdf']).toMatch(/^\[binary \d+ bytes\]$/);
+  await expect(page.getByRole('button', { name: 'Snip to PDF' })).toBeVisible();
+
+  // One card on its own, for a figure in the thesis.
+  await board.locator('.react-flow__node[data-id="q"]').click();
+  await page.getByRole('button', { name: 'Export selection as PDF' }).click();
+  await expect(page.getByRole('status')).toContainText('Saved as Lab/Board selection.pdf');
+});

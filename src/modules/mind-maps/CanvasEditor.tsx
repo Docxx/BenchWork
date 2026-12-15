@@ -59,9 +59,11 @@ import {
   type KnownKind,
 } from './canvasFile';
 import { MapBackground } from './MapBackground';
+import { boundsOf, facingSides, type Box } from './canvasGeometry';
+import { exportCanvasPdf, pagePreview } from './canvasExport';
+import { MARGIN_PX, regionOf } from './canvasPdf';
 import { CanvasSearch, type BoardMatch } from './CanvasSearch';
 import { captureScreen, imageExtensions } from './captureScreen';
-import { plainText } from './outline';
 import { CanvasStyleBar } from './CanvasStyleBar';
 import {
   ARROW_DEFAULTS,
@@ -87,29 +89,6 @@ const FURTHEST_ZOOM = 0.002;
 export const FAR_ZOOM = 0.1;
 /** Below this zoom, large and huge words go too, and cards show as plain blocks. */
 export const FARTHER_ZOOM = 0.04;
-
-interface Box {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-/** The box around all the items, or null for an empty canvas. */
-export function boundsOf(items: readonly Box[]): Box | null {
-  if (items.length === 0) return null;
-  let x0 = Infinity;
-  let y0 = Infinity;
-  let x1 = -Infinity;
-  let y1 = -Infinity;
-  for (const i of items) {
-    x0 = Math.min(x0, i.x);
-    y0 = Math.min(y0, i.y);
-    x1 = Math.max(x1, i.x + i.width);
-    y1 = Math.max(y1, i.y + i.height);
-  }
-  return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
-}
 
 /**
  * How far out the canvas may zoom: the usual limit, or far enough to see the
@@ -215,19 +194,6 @@ function toDoc(base: CanvasDoc, nodes: CardNode[], edges: ArrowEdge[]): CanvasDo
     })),
     links: edges.map(linkOf),
   };
-}
-
-/** Which sides of two cards an arrow joins: the ones facing each other. */
-export function facingSides(
-  from: { x: number; y: number; width: number; height: number },
-  to: { x: number; y: number; width: number; height: number },
-): { source: string; target: string } {
-  const dx = to.x + to.width / 2 - (from.x + from.width / 2);
-  const dy = to.y + to.height / 2 - (from.y + from.height / 2);
-  if (Math.abs(dx) >= Math.abs(dy)) {
-    return dx >= 0 ? { source: 'right', target: 'left' } : { source: 'left', target: 'right' };
-  }
-  return dy >= 0 ? { source: 'bottom', target: 'top' } : { source: 'top', target: 'bottom' };
 }
 
 /** Arrows drawn between the facing sides of their cards, wherever the cards are. */
@@ -414,12 +380,7 @@ function PageCard({ data, selected }: NodeProps<CardNode>) {
     ctx.vault
       .readText(path)
       .then((text) => {
-        const body = text.replace(/^---[\s\S]*?\n---[ \t]*\r?\n/, '');
-        const lines = body
-          .split(/\r?\n/)
-          .map((l) => plainText(l.replace(/^#+\s+|^\s*[-*+]\s+/, '')))
-          .filter((l) => l !== '');
-        if (current) setPreview(lines.slice(0, 6).join(' · '));
+        if (current) setPreview(pagePreview(text));
       })
       .catch(() => {
         if (current) setPreview(null);
@@ -614,6 +575,21 @@ function Board({ ctx, path }: { ctx: ModuleContext; path: string }) {
   const [batch, setBatch] = useState<string | null>(null);
   const [search, setSearch] = useState(false);
   const [capturing, setCapturing] = useState(false);
+  /** Set while a PDF is being written, so the buttons wait for it. */
+  const [exporting, setExporting] = useState(false);
+  /** The PDF just written, offered to open. */
+  const [exported, setExported] = useState<string | null>(null);
+  /** Set while the person is dragging out the part of the map to export. */
+  const [snipping, setSnipping] = useState(false);
+  /** The snip as it is being dragged, in window pixels, with the board's own corner. */
+  const [snipBox, setSnipBox] = useState<{
+    x0: number;
+    y0: number;
+    x1: number;
+    y1: number;
+    left: number;
+    top: number;
+  } | null>(null);
   const active = useRef(false);
   useEffect(() => {
     active.current = true;
@@ -1050,6 +1026,64 @@ function Board({ ctx, path }: { ctx: ModuleContext; path: string }) {
     }
   };
 
+  /**
+   * Writes the canvas, or a part of it, as a PDF beside the canvas file.
+   * The PDF is drawn from the file itself, never from the screen, so how far
+   * the map is zoomed out makes no difference to how sharp it comes out.
+   */
+  const exportPdf = async (region: Box | null, suffix: string) => {
+    if (!base.current) return;
+    if (region === null || region.width <= 0 || region.height <= 0) {
+      ctx.app.notify('There is nothing there to export.');
+      return;
+    }
+    setExporting(true);
+    setExported(null);
+    try {
+      const doc = toDoc(base.current, latest.current.nodes, latest.current.edges);
+      const target = await exportCanvasPdf(ctx, path, doc, region, { suffix, background });
+      if (active.current) setExported(target);
+    } catch (err) {
+      ctx.app.notify(
+        `The canvas could not be exported. ${err instanceof Error ? err.message : String(err)}`,
+      );
+    } finally {
+      if (active.current) setExporting(false);
+    }
+  };
+
+  /** The box around the cards given, with room to spare, or null if there are none. */
+  const regionAround = (cards: CardNode[]) =>
+    regionOf(
+      cards.map((n) => ({
+        ...n.data.item,
+        x: n.position.x,
+        y: n.position.y,
+        width: n.width ?? n.data.item.width,
+        height: n.height ?? n.data.item.height,
+      })),
+      MARGIN_PX,
+    );
+
+  /** The part of the canvas under a snip dragged out on screen. */
+  const snipRegion = (drag: { x0: number; y0: number; x1: number; y1: number }): Box | null => {
+    if (Math.abs(drag.x1 - drag.x0) < 8 || Math.abs(drag.y1 - drag.y0) < 8) return null;
+    const corner = flow.screenToFlowPosition({
+      x: Math.min(drag.x0, drag.x1),
+      y: Math.min(drag.y0, drag.y1),
+    });
+    const far = flow.screenToFlowPosition({
+      x: Math.max(drag.x0, drag.x1),
+      y: Math.max(drag.y0, drag.y1),
+    });
+    return {
+      x: corner.x,
+      y: corner.y,
+      width: far.x - corner.x,
+      height: far.y - corner.y,
+    };
+  };
+
   const pasteImage = useEffectEvent((event: ClipboardEvent) => {
     if (
       !loaded ||
@@ -1109,6 +1143,21 @@ function Board({ ctx, path }: { ctx: ModuleContext; path: string }) {
       document.removeEventListener('keydown', find);
     };
   }, []);
+  // Escape stops snipping, so a snip started by mistake costs nothing.
+  useEffect(() => {
+    if (!snipping) return;
+    function stop(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      setSnipBox(null);
+      setSnipping(false);
+    }
+    document.addEventListener('keydown', stop);
+    return () => {
+      document.removeEventListener('keydown', stop);
+    };
+  }, [snipping]);
+
   const locate = (match: BoardMatch) => {
     const state = latest.current;
     const next = {
@@ -1377,6 +1426,39 @@ function Board({ ctx, path }: { ctx: ModuleContext; path: string }) {
             }}
           >
             Find on canvas
+          </button>
+          <button
+            type="button"
+            disabled={exporting || nodes.length === 0}
+            title={
+              selectedCards.length > 0
+                ? 'Save the selected cards as a PDF'
+                : 'Save the whole canvas as a PDF, sharp at any size'
+            }
+            onClick={() => {
+              void exportPdf(
+                regionAround(selectedCards.length > 0 ? selectedCards : nodes),
+                selectedCards.length > 0 ? ' selection' : '',
+              );
+            }}
+          >
+            {exporting
+              ? 'Saving the PDF…'
+              : selectedCards.length > 0
+                ? 'Export selection as PDF'
+                : 'Export PDF'}
+          </button>
+          <button
+            type="button"
+            aria-pressed={snipping}
+            disabled={exporting || nodes.length === 0}
+            title="Drag a box over any part of the map, however far out it is zoomed, and save just that part"
+            onClick={() => {
+              setSnipBox(null);
+              setSnipping(!snipping);
+            }}
+          >
+            {snipping ? 'Stop snipping' : 'Snip to PDF'}
           </button>
           <button
             type="button"
@@ -1659,6 +1741,28 @@ function Board({ ctx, path }: { ctx: ModuleContext; path: string }) {
         {saveError !== null && (
           <p className="notice">This canvas could not be saved. {saveError}</p>
         )}
+        {exported !== null && (
+          <div className="notice" role="status">
+            <span>Saved as {exported}</span>
+            <button
+              type="button"
+              onClick={() => {
+                void ctx.app.open(exported);
+              }}
+            >
+              Open the PDF
+            </button>
+            <button
+              type="button"
+              className="quiet"
+              onClick={() => {
+                setExported(null);
+              }}
+            >
+              Close
+            </button>
+          </div>
+        )}
         <div
           ref={board}
           className={`canvas-board ${distance} ${locked ? 'pan-locked' : ''}`}
@@ -1726,6 +1830,54 @@ function Board({ ctx, path }: { ctx: ModuleContext; path: string }) {
               />
             )}
           </ReactFlow>
+          {snipping && (
+            <div
+              className="canvas-snip"
+              role="presentation"
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                const area = e.currentTarget.getBoundingClientRect();
+                setSnipBox({
+                  x0: e.clientX,
+                  y0: e.clientY,
+                  x1: e.clientX,
+                  y1: e.clientY,
+                  left: area.left,
+                  top: area.top,
+                });
+              }}
+              onPointerMove={(e) => {
+                setSnipBox((box) =>
+                  box === null ? null : { ...box, x1: e.clientX, y1: e.clientY },
+                );
+              }}
+              onPointerUp={(e) => {
+                const drag = snipBox;
+                setSnipBox(null);
+                setSnipping(false);
+                if (drag === null) return;
+                const region = snipRegion({ ...drag, x1: e.clientX, y1: e.clientY });
+                if (region === null) return;
+                void exportPdf(region, ' snip');
+              }}
+            >
+              {snipBox !== null && (
+                <div
+                  className="canvas-snip-box"
+                  style={{
+                    left: Math.min(snipBox.x0, snipBox.x1) - snipBox.left,
+                    top: Math.min(snipBox.y0, snipBox.y1) - snipBox.top,
+                    width: Math.abs(snipBox.x1 - snipBox.x0),
+                    height: Math.abs(snipBox.y1 - snipBox.y0),
+                  }}
+                />
+              )}
+              <p className="canvas-snip-hint">
+                Drag a box over the part to save. It comes out just as sharp however far out the map
+                is zoomed. Escape stops.
+              </p>
+            </div>
+          )}
         </div>
       </div>
     </Actions.Provider>

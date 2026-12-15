@@ -7,7 +7,8 @@ import { createAppStore } from '@core/state/appStore';
 import { AppStoreProvider } from '@core/ui/AppStoreContext';
 import { PageView } from '@core/ui/PageView';
 import manifestJson from './manifest.json';
-import { boundsOf, facingSides, minZoomFor, USUAL_MIN_ZOOM } from './CanvasEditor';
+import { minZoomFor, USUAL_MIN_ZOOM } from './CanvasEditor';
+import { boundsOf, facingSides } from './canvasGeometry';
 import { isFormatted, kindForPath, parseCanvas, serialiseCanvas } from './canvasFile';
 import {
   ARROW_DEFAULTS,
