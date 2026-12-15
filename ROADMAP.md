@@ -23,6 +23,13 @@ architecture is in [SPEC.md](SPEC.md) and feature guides are in `docs/`.
 - [x] A schema for hand-written experiment notes: frontmatter keys, groups read from the Work Done table, and a check that runs on demand
 - [ ] Ray's review of the keys and the check against a month of real notes
 
+## Canvas to PDF (0.30.8)
+
+- [x] Export a canvas as a PDF drawn from the file, not the screen: cards, arrows, labels and pictures, sharp at any size
+- [x] Snip to PDF: drag a box over any part of the map, however far out it is zoomed, and save just that part at full sharpness
+- [x] Export the selected cards on their own
+- [ ] Checked on the PC with a real mind map, printed and dropped into the thesis
+
 ## Research workflow additions requested 31 October 2026 (0.12.0)
 
 - [ ] Real tablet and week-of-lab-work acceptance check for the connected workflow

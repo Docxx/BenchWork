@@ -59,6 +59,7 @@ svg.mind-map-area.markmap {
 }
 
 .canvas-board {
+  position: relative;
   height: 72vh;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -663,5 +664,39 @@ svg.mind-map-area.markmap[style*='background-color'] {
 .canvas-board.pan-locked
   :is(.react-flow__node, .react-flow__edge, .react-flow__edges, .react-flow__nodesselection),
 .canvas-board.pan-locked :is(.react-flow__node, .react-flow__edge) * {
+  pointer-events: none;
+}
+
+/* Snipping a part of the map to a PDF. */
+.canvas-snip {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  cursor: crosshair;
+  background: color-mix(in srgb, var(--bg) 20%, transparent);
+  touch-action: none;
+}
+
+.canvas-snip-box {
+  position: absolute;
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  pointer-events: none;
+}
+
+.canvas-snip-hint {
+  position: absolute;
+  inset-inline: 50%;
+  bottom: 16px;
+  width: max-content;
+  max-width: min(32rem, 90%);
+  margin: 0;
+  padding: 8px 12px;
+  transform: translateX(-50%);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.85rem;
   pointer-events: none;
 }
